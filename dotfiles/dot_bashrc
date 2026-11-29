@@ -16,7 +16,7 @@ onpath "$HOME/.local/bin"
 # cdspell - autocorrect typos in path names when using cd
 # checkwinsize - update the window size after each command, if necessary
 # globstar - recursive globbing, echo **/*.txt
-for option in autocd cdspell checkwwinsize globstar; do
+for option in autocd cdspell checkwinsize globstar; do
   shopt -s "$option" 2>/dev/null
 done
 unset option
