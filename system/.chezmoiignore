@@ -12,6 +12,7 @@ etc/turnstile
 {{- end }}
 {{- if not (lookPath "nvidia-smi") }}
 etc/nvidia
+etc/dracut.conf.d/nvidia.conf
 {{- end }}
 {{- if not (lookPath "pipewire") }}
 etc/pipewire
