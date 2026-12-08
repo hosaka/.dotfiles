@@ -64,3 +64,7 @@ if has resticprofile
   set SUDO $(which_sudo)
   alias rst '$SUDO -u restic resticprofile'
 end
+
+if has ripdrag
+  alias drag 'ripdrag --all --basename --no-click --and-exit'
+end
