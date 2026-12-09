@@ -8,6 +8,9 @@
 environment {
     // Same value as service/ssh-agent writes
     SSH_AUTH_SOCK "/run/user/1000/ssh-agent.socket"
+    // Programs niri starts inherit its console as their terminal, where ssh
+    // would ask for passphrases out of sight. Use with /usr/libexec/ssh-askpass.
+    SSH_ASKPASS_REQUIRE "prefer"
 }
 
 // Input device configuration.
