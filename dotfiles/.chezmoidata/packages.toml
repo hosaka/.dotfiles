@@ -34,7 +34,7 @@ packages = [
 [packages.xbps]
 # when removing a package from a list, place it here and it will
 # be removed next time you run chezmoi apply
-remove = []
+remove = ["gcr4"]
 
 # Each group below is named after a data flag from .chezmoi.toml.tmpl and is
 # only used when that flag is true, `common` is always used. `services` are
@@ -107,7 +107,6 @@ packages = [
   "evtest",                             # noctalia plugins that read keyboard input
   "flatpak",
   "fuzzel",
-  "gcr4",                               # gcr-ssh-agent, niri sets SSH_AUTH_SOCK
   "ghostty",
   "gnome-keyring",
   "gpu-screen-recorder",
@@ -128,6 +127,7 @@ packages = [
   "noto-fonts-cjk",
   "noto-fonts-emoji",
   "nwg-look",
+  "pinentry-gnome",                     # pinentry-gnome3, our custom ssh-askpass
   "pipewire",
   "playerctl",                          # media keys mapping in niri
   "polkit",                             # noctalia, flatpak, polkitd is started by D-Bus

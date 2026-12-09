@@ -1,0 +1,35 @@
+#!/bin/sh
+# SSH_ASKPASS using pinentry-gnome3. ssh passes the prompt as $1 and reads the
+# answer from stdout, SSH_ASKPASS_PROMPT says what kind of answer it wants.
+
+# Assuan arguments need %, CR and LF escaped
+escape() {
+  printf '%s' "$1" |
+    awk 'BEGIN { ORS = "%0A" } { gsub(/%/, "%25"); gsub(/\r/, "%0D"); print }' |
+    sed 's/%0A$//'
+}
+
+# ask PROMPT COMMAND: replies end up in $out, fails if pinentry didn't finish
+# or the command failed, cancelling included. gcr's dialog shows SETPROMPT as
+# its bold heading, the label next to the field is always "Password:".
+ask() {
+  out=$(printf 'SETPROMPT SSH\nSETDESC %s\n%s\nBYE\n' "$(escape "${1%: }")" "$2" |
+    pinentry-gnome3) || return 1
+  printf '%s\n' "$out" | grep -q '^OK closing connection' || return 1
+  ! printf '%s\n' "$out" | grep -q '^ERR'
+}
+
+case ${SSH_ASKPASS_PROMPT:-} in
+# ssh's touch notice, also sent before it knows the key wants a PIN, so the
+# notification comes from the PIN prompt below instead
+none) ;;
+confirm) ask "$1" CONFIRM ;;
+*)
+  ask "$1" GETPIN || exit 1
+  printf '%s\n' "$out" | sed -n 's/^D //p' | sed 's/%0D/\r/g; s/%0A/\n/g; s/%25/%/g'
+  # ssh only uses the PIN once this script exits and stdout closes, hence & and >/dev/null
+  case $1 in
+  *PIN*) notify-send --app-name=SSH --expire-time=10000 'Touch your YubiKey' >/dev/null 2>&1 & ;;
+  esac
+  ;;
+esac

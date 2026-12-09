@@ -3,8 +3,11 @@
 // Check the wiki for a full description of the configuration:
 // https://yalter.github.io/niri/Configuration:-Introduction
 
+// Niri isn't started by turnstile an doesn't get the service-env dir.
+// Which means we need to duplicate them here, keep this to a minimum.
 environment {
-    SSH_AUTH_SOCK "/run/user/1000/gcr/ssh"
+    // Same value as service/ssh-agent writes
+    SSH_AUTH_SOCK "/run/user/1000/ssh-agent.socket"
 }
 
 // Input device configuration.

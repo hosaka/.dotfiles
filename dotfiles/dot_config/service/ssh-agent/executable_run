@@ -1,0 +1,14 @@
+#!/bin/sh
+[ -r ./conf ] && . ./conf
+
+: "${SOCKET:=$XDG_RUNTIME_DIR/ssh-agent.socket}"
+
+if [ -d "$TURNSTILE_ENV_DIR" ]; then
+  echo "$SOCKET" >"$TURNSTILE_ENV_DIR"/SSH_AUTH_SOCK
+fi
+
+# a socket left over from a crash keeps ssh-agent from starting, runsv already
+# makes sure no other instance of this service is running
+rm -f "$SOCKET"
+
+exec chpst -e "$TURNSTILE_ENV_DIR" ssh-agent -D -a "$SOCKET" $OPTS 2>&1
