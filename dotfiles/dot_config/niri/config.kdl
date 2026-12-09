@@ -288,7 +288,7 @@ layout {
 //
 // Note: NIRI_SOCKET must stay last, the niri-ready service treats it as a marker
 // that this niri has finished updating the env vars.
-spawn-at-startup "turnstile-update-runit-env" "WAYLAND_DISPLAY" "DISPLAY" "NIRI_SOCKET"
+spawn-at-startup "turnstile-update-runit-env" "WAYLAND_DISPLAY" "DISPLAY" "XDG_CURRENT_DESKTOP" "XDG_SESSION_TYPE" "NIRI_SOCKET"
 spawn-at-startup "noctalia"
 
 hotkey-overlay {
