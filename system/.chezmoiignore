@@ -26,7 +26,3 @@ usr/libexec/ssh-askpass
 {{- if not (lookPath "snapper") }}
 etc/dracut.conf.d/overlayfs.conf
 {{- end }}
-{{- if not (lookPath "limine") }}
-etc/kernel.d/post-install/60-limine
-etc/kernel.d/post-remove/60-limine
-{{- end }}
