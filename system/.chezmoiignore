@@ -23,6 +23,3 @@ etc/pipewire/pipewire.conf.d/10-wireplumber.conf
 {{- if not (lookPath "pinentry-gnome3") }}
 usr/libexec/ssh-askpass
 {{- end }}
-{{- if not (lookPath "snapper") }}
-etc/dracut.conf.d/overlayfs.conf
-{{- end }}
