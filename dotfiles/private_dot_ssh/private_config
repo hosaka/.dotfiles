@@ -1,17 +1,24 @@
-Host *.hosaka.cc !box.hosaka.cc !frp.hosaka.cc
+Host *.hosaka.cc !frp.hosaka.cc
   ProxyCommand socat - PROXY:frp.hosaka.cc:%h:%p,proxyport=3912
   ServerAliveInterval 240
 
-Host ssh.hosaka.cc
+# Hosts behind the hardware keys.
+# The key is not added the the agent, otherwise ssh would offer it to every host.
+Host *.netbird.selfhosted
+  AddKeysToAgent no
   IdentityFile ~/.ssh/id_ed25519_sk_rk_alex@yubikey
   IdentitiesOnly yes
 
 Host git.hosaka.cc
   User git
 
-Host box.hosaka.cc
-  User alex
-
 Host frp.hosaka.cc
   User debian
+  Port 5638
 
+Host *
+  # ssh(1): 'yes', 'no', 'ask', or 'confirm', and defaults to 'no'.
+  # When enabled, a private key that is used during authentication will
+  # be added to ssh-agent if it is running (with confirmation if set to 'confirm').
+  # Down here because ssh uses the first value it finds, so hosts above can opt out.
+  AddKeysToAgent yes
