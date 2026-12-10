@@ -135,7 +135,6 @@ packages = [
   "turnstile",                          # only used for user runit services
   "wdisplays",
   "wlsunset",
-  "xdg-desktop-portal",
   "xdg-desktop-portal-gnome",
   "xdg-desktop-portal-gtk",
   "xdg-desktop-portal-termfilechooser", # use `zenity --file-selection` for testing
