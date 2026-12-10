@@ -3,3 +3,6 @@
 
 # Replaced by service/ssh-agent
 .config/service/gcr-ssh-agent
+
+# No longer used, secrets are age encrypted
+.config/rbw

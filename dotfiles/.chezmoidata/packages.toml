@@ -34,7 +34,7 @@ packages = [
 [packages.xbps]
 # when removing a package from a list, place it here and it will
 # be removed next time you run chezmoi apply
-remove = ["gcr4"]
+remove = ["gcr4", "rbw"]
 
 # Each group below is named after a data flag from .chezmoi.toml.tmpl and is
 # only used when that flag is true, `common` is always used. `services` are
@@ -165,8 +165,6 @@ packages = [
   "neovide",
   "openpgp-card-tool-git",
   "openpgp-card-tools",
-  "pinentry-gnome",        # pinentry for rbw
-  "rbw",
   "socat",                 # SSH ProxyCommand helper for FRP servers
   "sonora",
   # "helix",
