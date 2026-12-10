@@ -102,7 +102,6 @@ packages = [
   "candy-icons",
   "cliphist",
   "dbus",
-  "dejavu-fonts-ttf",
   "elogind",
   "evtest",                             # noctalia plugins that read keyboard input
   "flatpak",
