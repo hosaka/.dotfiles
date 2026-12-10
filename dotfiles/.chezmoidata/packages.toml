@@ -171,7 +171,6 @@ packages = [
   "rbw",
   "socat",                 # SSH ProxyCommand helper for FRP servers
   "sonora",
-  "yubikey-manager",
   # "helix",
   # "zk",
 ]
