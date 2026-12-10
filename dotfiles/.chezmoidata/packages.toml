@@ -133,13 +133,15 @@ packages = [
   "ripdrag",
   "seahorse",
   "turnstile",                          # only used for user runit services
+  "udiskie",                            # noctalia USB plugin, mount and queries
+  "udisks2",                            # noctalie USB plugin, dbus event streaming
   "wdisplays",
   "wlsunset",
   "xdg-desktop-portal-gnome",
   "xdg-desktop-portal-gtk",
   "xdg-desktop-portal-termfilechooser", # use `zenity --file-selection` for testing
   "xdg-user-dirs-gtk",
-  "xdg-utils",
+  "xdg-utils",                          # xdg-open, xdg-settings and friends
   "xwayland-satellite",                 # xwayland for niri
 ]
 services = ["bluetoothd", "dbus", "greetd", "turnstiled"]

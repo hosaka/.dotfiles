@@ -11,6 +11,7 @@ center = ["screenshot", "privacy", "workspaces", "recorder"]
 end = [
   "tray",
   "notifications",
+  "aristides/udiskie:status",
   "clipboard",
   "volume",
   "brightness",
@@ -24,13 +25,13 @@ end = [
 avatar_path = "~/.face"
 password_style = "random"
 polkit_agent = true
-telemetry_enabled = false
+telemetry_enabled = true
 
 [shell.session]
 show_shortcuts = false
 
 [plugins]
-enabled = ["noctalia/bongocat", "noctalia/screen_recorder"]
+enabled = ["noctalia/bongocat", "noctalia/screen_recorder", "aristides/udiskie"]
 auto_update = "all"
 
 [nightlight]
@@ -81,3 +82,4 @@ hide_inactive = true
 
 [widget.recorder]
 type = "noctalia/screen_recorder:recorder"
+
