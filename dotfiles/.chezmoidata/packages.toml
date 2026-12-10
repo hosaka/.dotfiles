@@ -114,7 +114,6 @@ packages = [
   "ibus",
   "ibus-gtk4",
   "imv",
-  "libnotify",
   "libspa-bluetooth",                   # bluetooth audio devices
   "maple-fonts-nerdfonts-cn",
   "mesa-dri",
