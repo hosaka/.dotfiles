@@ -1,0 +1,5 @@
+# Targets chezmoi deletes on apply. chezmoi leaves a target behind when its
+# source is deleted or renamed, so list those here.
+
+# Replaced by service/ssh-agent
+.config/service/gcr-ssh-agent
