@@ -5,6 +5,10 @@
 
 if [ -d "$TURNSTILE_ENV_DIR" ]; then
   echo "$SOCKET" >"$TURNSTILE_ENV_DIR"/SSH_AUTH_SOCK
+  # ask through /usr/libexec/ssh-askpass whenever there's a display, even in a
+  # terminal, programs that run ssh in a pty of their own and give up when it
+  # prompts there (lazygit's background fetch) get a dialog instead
+  echo prefer >"$TURNSTILE_ENV_DIR"/SSH_ASKPASS_REQUIRE
 fi
 
 # a socket left over from a crash keeps ssh-agent from starting, runsv already
