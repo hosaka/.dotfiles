@@ -138,7 +138,6 @@ packages = [
   "xdg-desktop-portal-gnome",
   "xdg-desktop-portal-gtk",
   "xdg-desktop-portal-termfilechooser", # use `zenity --file-selection` for testing
-  "xdg-user-dirs",
   "xdg-user-dirs-gtk",
   "xdg-utils",
   "xwayland-satellite",                 # xwayland for niri
