@@ -119,6 +119,7 @@ packages = [
   "miru",
   "mpv",
   "nerd-fonts-symbols-ttf",
+  "NetworkManager",
   "niri",
   "noctalia",
   "noctalia-greeter",
