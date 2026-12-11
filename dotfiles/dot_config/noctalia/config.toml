@@ -1,18 +1,19 @@
 [bar]
-order = ["main"]
+order = ["default"]
 
 [bar.default]
 enabled = true
 capsule = true
 position = "top"
 background_opacity = 0.7
-start = ["launcher", "wallpaper", "clock", "date", "cat", "media"]
+start = ["launcher", "clock", "sysmon", "cat", "media"]
 center = ["screenshot", "privacy", "workspaces", "recorder"]
 end = [
   "tray",
   "notifications",
-  "aristides/udiskie:status",
   "clipboard",
+  "disks",
+  "network",
   "volume",
   "brightness",
   "battery",
@@ -36,7 +37,7 @@ show_shortcuts = false
 style = "icons"
 
 [plugins]
-enabled = ["noctalia/bongocat", "noctalia/screen_recorder", "aristides/udiskie"]
+enabled = ["aristides/udiskie", "noctalia/bongocat", "noctalia/screen_recorder"]
 auto_update = "all"
 
 [brightness]
@@ -81,13 +82,30 @@ enabled = true
 unit = "metric"
 effects = true
 
+[widget.clock]
+# Time - Day Date
+format = "{:%H:%M - %a %d}"
+
+[widget.sysmon]
+stat = "ram_used"
+
 [widget.cat]
 type = "noctalia/bongocat:cat"
 color = "tertiary"
 scale = 1.5
+
+[widget.media]
+max_length = 200
+show_progress = true
 
 [widget.privacy]
 hide_inactive = true
 
 [widget.recorder]
 type = "noctalia/screen_recorder:recorder"
+
+[widget.disks]
+type = "aristides/udiskie:status"
+
+[widget.network]
+show_label = false
