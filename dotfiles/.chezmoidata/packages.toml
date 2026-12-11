@@ -98,7 +98,6 @@ packages = [
   "adw-gtk3",
   "bibata-cursor-themes",
   "bluez",
-  "brightnessctl",
   "candy-icons",
   "dbus",
   "elogind",
@@ -127,7 +126,6 @@ packages = [
   "nwg-look",
   "pinentry-gnome",                     # pinentry-gnome3, our custom ssh-askpass
   "pipewire",
-  "playerctl",                          # media keys mapping in niri
   "qt6-wayland",                        # without it Qt6 apps run under XWayland
   "qt6ct",
   "ripdrag",
