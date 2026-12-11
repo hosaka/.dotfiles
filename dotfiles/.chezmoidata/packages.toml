@@ -53,6 +53,7 @@ packages = [
   "chezmoi",
   "chrony",
   "curl",
+  "dbus",
   "dua-cli",
   "duf",
   "eza",
@@ -61,6 +62,7 @@ packages = [
   "fish-shell",
   "git",
   "htop",
+  "iwd",                # WiFi backend for NetworkManager
   "jq",
   "just",
   "liberated-packages", # similar to removed-packages but for my own repo
@@ -86,6 +88,8 @@ packages = [
 services = [
   "NetworkManager",
   "chronyd",
+  "dbus",           # NetworkManager service waits for it
+  "iwd",
   "nanoklogd",
   "snooze-daily",
   "snooze-hourly",
@@ -100,7 +104,6 @@ packages = [
   "bibata-cursor-themes",
   "bluez",
   "candy-icons",
-  "dbus",
   "elogind",
   "evtest",                             # noctalia plugins that read keyboard input
   "flatpak",
@@ -142,7 +145,7 @@ packages = [
   "xdg-utils",                          # xdg-open, xdg-settings and friends
   "xwayland-satellite",                 # xwayland for niri
 ]
-services = ["bluetoothd", "dbus", "greetd", "turnstiled"]
+services = ["bluetoothd", "greetd", "turnstiled"]
 
 [packages.xbps.nvidia]
 packages = [

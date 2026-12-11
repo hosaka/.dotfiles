@@ -10,6 +10,9 @@ etc/greetd
 {{- if not (lookPath "turnstiled") }}
 etc/turnstile
 {{- end }}
+{{- if not (lookPath "NetworkManager") }}
+etc/NetworkManager
+{{- end }}
 {{- if not (lookPath "nvidia-smi") }}
 etc/nvidia
 etc/dracut.conf.d/nvidia.conf

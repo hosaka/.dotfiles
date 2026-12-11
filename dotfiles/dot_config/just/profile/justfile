@@ -105,7 +105,7 @@ _confirm-off +profiles:
 
     for profile in {{ profiles }}; do
       if [ "$profile" = desktop ]; then
-        warning "this stops greetd and dbus, a running desktop session ends with them, use a TTY"
+        warning "this stops greetd, a running desktop session ends with it, use a TTY"
         yono "turn the desktop profile off?" || exit 1
       fi
     done
