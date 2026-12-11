@@ -30,6 +30,11 @@ telemetry_enabled = true
 [shell.session]
 show_shortcuts = false
 
+[shell.window_switcher]
+# until niri supports ext-image-copy-capture and ext-foreign-toplevel-image-capture-source
+# noctalia cannot show individual window previews in the window switcher, check back later
+style = "icons"
+
 [plugins]
 enabled = ["noctalia/bongocat", "noctalia/screen_recorder", "aristides/udiskie"]
 auto_update = "all"
