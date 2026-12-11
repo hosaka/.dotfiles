@@ -303,9 +303,9 @@ binds {
     // `niri msg action do-something`.
 
     //  Noctalia core binds
-    Mod+Space hotkey-overlay-title="Noctalia Launcher" { spawn-sh "noctalia msg panel-toggle launcher"; }
-    Mod+S hotkey-overlay-title="Noctalia Controls" { spawn-sh "noctalia msg panel-toggle control-center"; }
-    Mod+Shift+Comma hotkey-overlay-title="Noctalia Settings" { spawn-sh "noctalia msg settings-toggle"; }
+    Mod+Space hotkey-overlay-title="Noctalia Launcher" { spawn "noctalia" "msg" "panel-toggle" "launcher"; }
+    Mod+S hotkey-overlay-title="Noctalia Controls" { spawn "noctalia" "msg" "panel-toggle" "control-center"; }
+    Mod+Shift+Comma hotkey-overlay-title="Noctalia Settings" { spawn "noctalia" "msg" "settings-toggle"; }
     Alt+Tab hotkey-overlay-title="Window Switcher" { spawn "noctalia" "msg" "window-switcher" "hold"; }
     Alt+Shift+Tab hotkey-overlay-title=null { spawn "noctalia" "msg" "window-switcher" "hold" "reverse"; }
 
