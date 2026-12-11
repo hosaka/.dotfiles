@@ -34,6 +34,10 @@ show_shortcuts = false
 enabled = ["noctalia/bongocat", "noctalia/screen_recorder", "aristides/udiskie"]
 auto_update = "all"
 
+[brightness]
+enable_ddcutil = true
+sync_all_monitors = true
+
 [nightlight]
 enabled = true
 
@@ -82,4 +86,3 @@ hide_inactive = true
 
 [widget.recorder]
 type = "noctalia/screen_recorder:recorder"
-
