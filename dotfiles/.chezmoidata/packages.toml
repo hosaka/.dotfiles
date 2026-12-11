@@ -34,7 +34,7 @@ packages = [
 [packages.xbps]
 # when removing a package from a list, place it here and it will
 # be removed next time you run chezmoi apply
-remove = ["gcr4", "rbw"]
+remove = []
 
 # Each group below is named after a data flag from .chezmoi.toml.tmpl and is
 # only used when that flag is true, `common` is always used. `services` are
@@ -100,7 +100,6 @@ packages = [
   "bluez",
   "brightnessctl",
   "candy-icons",
-  "cliphist",
   "dbus",
   "elogind",
   "evtest",                             # noctalia plugins that read keyboard input
@@ -137,7 +136,7 @@ packages = [
   "udiskie",                            # noctalia USB plugin, mount and queries
   "udisks2",                            # noctalie USB plugin, dbus event streaming
   "wdisplays",
-  "wlsunset",
+  "wl-clipboard",                       # wl-copy and wl-paste for the clipboard
   "xdg-desktop-portal-gnome",
   "xdg-desktop-portal-gtk",
   "xdg-desktop-portal-termfilechooser", # use `zenity --file-selection` for testing
@@ -162,6 +161,7 @@ packages = [
   "ibus-mozc",
   "kanshi",
   "mozc",
+  # "netbird-client",
   "neovide",
   "openpgp-card-tool-git",
   "openpgp-card-tools",
@@ -172,12 +172,19 @@ packages = [
 ]
 services = [
   "pcscd", # smartcard access for oct and ykman
+  # "netbird", # when netbird-client is enabled
 ]
+
+# todo: probably needs an `mdns` entry in /etc/nsswitch.conf in system/ files
+[packages.xbps.printing]
+packages = ["cups", "cups-filters", "avahi", "nss-mdns"]
+services = ["cupsd", "avahi-daemon"]
 
 [packages.xbps.development]
 packages = [
   "StyLua",
   "bash-language-server",
+  "bind-utils",           # dig, host, nslookup
   "delta",
   "difftastic",
   "forgejo-cli",
@@ -187,6 +194,7 @@ packages = [
   "just-lsp",
   "lazygit",
   "lua-language-server",
+  "netcat",
   "mise",                 # run_once_10-install-mise.sh installs it on other distributions
   "prek",
   "rsync",
@@ -197,6 +205,22 @@ packages = [
   "xh",
   "yaml-language-server",
   "yq",
-  # "rustup",
   # "tree-sitter",           # when it's 0.26
 ]
+
+[packages.xbps.development.android]
+packages = [
+  "android-tools",
+  "android-udev-rules",
+  "libbsd",             # required by the android emulator
+]
+
+# todo: the user needs to be in the docker group
+[packages.xbps.development.docker]
+packages = ["docker", "docker-buildx", "docker-compose"]
+
+[packages.xbps.development.python]
+packages = ["ruff", "ty", "uv"]
+
+[packages.xbps.development.zig]
+packages = ["zig", "zls"]
