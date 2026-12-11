@@ -46,6 +46,7 @@ remove = []
 
 [packages.xbps.common]
 packages = [
+  "NetworkManager",
   "7zip",
   "bat",
   "btop",
@@ -83,8 +84,8 @@ packages = [
   "zoxide",
 ]
 services = [
+  "NetworkManager",
   "chronyd",
-  "dhcpcd",
   "nanoklogd",
   "snooze-daily",
   "snooze-hourly",
@@ -117,7 +118,6 @@ packages = [
   "miru",
   "mpv",
   "nerd-fonts-symbols-ttf",
-  "NetworkManager",
   "niri",
   "noctalia",
   "noctalia-greeter",
