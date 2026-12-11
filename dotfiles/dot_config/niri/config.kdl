@@ -1,7 +1,7 @@
 // This config is in the KDL format: https://kdl.dev
 // "/-" comments out the following node.
 // Check the wiki for a full description of the configuration:
-// https://yalter.github.io/niri/Configuration:-Introduction
+// https://niri-wm.github.io/niri/Configuration:-Introduction
 
 // Niri isn't started by turnstile an doesn't get the service-env dir.
 // Which means we need to duplicate them here, keep this to a minimum.
@@ -15,7 +15,7 @@ environment {
 
 // Input device configuration.
 // Find the full list of options on the wiki:
-// https://yalter.github.io/niri/Configuration:-Input
+// https://niri-wm.github.io/niri/Configuration:-Input
 input {
     keyboard {
         xkb {
@@ -81,7 +81,7 @@ input {
 
 // Settings that influence how windows are positioned and sized.
 // Find more information on the wiki:
-// https://yalter.github.io/niri/Configuration:-Layout
+// https://niri-wm.github.io/niri/Configuration:-Layout
 layout {
     // Set gaps around windows in logical pixels.
     gaps 16
@@ -232,7 +232,7 @@ screenshot-path "~/Pictures/Screenshots/Screenshot from %Y-%m-%d %H-%M-%S.png"
 
 // Animation settings.
 // The wiki explains how to configure individual animations:
-// https://yalter.github.io/niri/Configuration:-Animations
+// https://niri-wm.github.io/niri/Configuration:-Animations
 animations {
     // Uncomment to turn off all animations.
     // off
@@ -243,17 +243,7 @@ animations {
 
 // Window rules let you adjust behavior for individual windows.
 // Find more information on the wiki:
-// https://yalter.github.io/niri/Configuration:-Window-Rules
-
-// Work around WezTerm's initial configure bug
-// by setting an empty default-column-width.
-window-rule {
-    // This regular expression is intentionally made as specific as possible,
-    // since this is the default config, and we want no false positives.
-    // You can get away with just app-id="wezterm" if you want.
-    match app-id=r#"^org\.wezfurlong\.wezterm$"#
-    default-column-width {}
-}
+// https://niri-wm.github.io/niri/Configuration:-Window-Rules
 
 // Open the Firefox picture-in-picture player as floating by default.
 window-rule {
@@ -282,17 +272,20 @@ window-rule {
     // block-out-from "screencast"
 }
 
-// Example: enable rounded corners for all windows.
-// (This example rule is commented out with a "/-" in front.)
+// Enable rounded corners for all windows and blur them without xray for a better look.
 window-rule {
     geometry-corner-radius 16
     clip-to-geometry true
+
+    background-effect {
+      blur true
+      xray false
+    }
 }
 
+// Alt+Tab opens Noctalia's window switcher instead, see the binds below.
 recent-windows {
     binds {
-        Alt+Tab         { next-window; }
-        Alt+Shift+Tab   { previous-window; }
         Mod+Tab         { next-window; }
         Mod+Shift+Tab   { previous-window; }
     }
@@ -310,9 +303,11 @@ binds {
     // `niri msg action do-something`.
 
     //  Noctalia core binds
-    Mod+Space { spawn-sh "noctalia msg panel-toggle launcher"; }
-    Mod+S { spawn-sh "noctalia msg panel-toggle control-center"; }
-    // Mod+Comma { spawn-sh "noctalia msg settings-toggle"; }
+    Mod+Space hotkey-overlay-title="Noctalia Launcher" { spawn-sh "noctalia msg panel-toggle launcher"; }
+    Mod+S hotkey-overlay-title="Noctalia Controls" { spawn-sh "noctalia msg panel-toggle control-center"; }
+    Mod+Shift+Comma hotkey-overlay-title="Noctalia Settings" { spawn-sh "noctalia msg settings-toggle"; }
+    Alt+Tab hotkey-overlay-title="Window Switcher" { spawn "noctalia" "msg" "window-switcher" "hold"; }
+    Alt+Shift+Tab hotkey-overlay-title=null { spawn "noctalia" "msg" "window-switcher" "hold" "reverse"; }
 
     // Noctalia Audio & Brightness
     // The allow-when-locked=true property makes them work even when the session is locked.
@@ -329,7 +324,7 @@ binds {
 
     // Mod-Shift-/, which is usually the same as Mod-?,
     // shows a list of important hotkeys.
-    // Mod+Shift+Slash { show-hotkey-overlay; }
+    Mod+Shift+Slash { show-hotkey-overlay; }
 
     // Suggested binds for running programs: terminal, app launcher, screen locker.
     Mod+T hotkey-overlay-title="Open a Terminal" { spawn "ghostty"; }
@@ -506,6 +501,12 @@ binds {
     Mod+F { maximize-column; }
     Mod+Shift+F { fullscreen-window; }
 
+    // While maximize-column leaves gaps and borders around the window,
+    // maximize-window-to-edges doesn't: the window expands to the edges of the screen.
+    // This bind corresponds to normal window maximizing,
+    // e.g. by double-clicking on the titlebar.
+    Mod+M { maximize-window-to-edges; }
+
     // Expand the focused column to space not taken up by other fully visible columns.
     // Makes the column "fill the rest of the space".
     Mod+Ctrl+F { expand-column-to-available-width; }
@@ -570,8 +571,8 @@ binds {
     Mod+Shift+P { power-off-monitors; }
 
     // Miru
-    Mod+Z hotkey-overlay-title="toggle miru" { spawn-sh "miructl toggle"; }
-    Mod+Shift+Z hotkey-overlay-title="toggle miru loupe" { spawn-sh "miructl loupe"; }
+    Mod+Z hotkey-overlay-title="Toggle Zoom" { spawn-sh "miructl toggle"; }
+    Mod+Shift+Z hotkey-overlay-title="Toggle Loupe" { spawn-sh "miructl loupe"; }
 }
 
 debug {
@@ -587,20 +588,19 @@ window-rule {
   default-window-height { fixed 920; }
 }
 
-// Apps: blur them all without xray for a better look
-window-rule {
-  geometry-corner-radius 16
-
-  background-effect {
-    blur true
-    xray false
-  }
+// Place the regular wallpaper on the backdrop, so it stays put when switching
+// workspaces and shows through the transparent workspace background.
+layer-rule {
+  match namespace="^noctalia-wallpaper"
+  place-within-backdrop true
 }
 
-// Set the blurred overview wallpaper on the backdrop.
-layer-rule {
-  match namespace="^noctalia-backdrop"
-  place-within-backdrop true
+// The transparent workspace background shows the overview's workspace shadows
+// as an outline on the wallpaper, turn them off.
+overview {
+  workspace-shadow {
+    off
+  }
 }
 
 // Disable xray on all our surfaces so it looks more realistic.
