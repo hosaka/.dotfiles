@@ -1,5 +1,8 @@
 # yaml-language-server: $schema=https://raw.githubusercontent.com/jesseduffield/lazygit/master/schema/config.json
 
+update:
+  method: never
+
 os:
   editPreset: "nvim-remote"
   # open files as a buffer in the neovim, in instead of a new tab, see ~/.local/bin/lazygit-nvim
