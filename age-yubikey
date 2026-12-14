@@ -8,21 +8,26 @@ set -eu
 
 list() {
   recipients=$(grep '^age1' "$(dirname "$0")/recipients.txt" 2>/dev/null) || recipients=
-  serial='' slot='' name='' pin='' touch=''
+  serial='' slot='' name='' pin='' touch='' legacy=''
   age-plugin-yubikey --list 2>/dev/null | while IFS= read -r line; do
     case $line in
-    '#'*'Serial: '*) serial=${line#*Serial: } serial=${serial%%,*} slot=${line##*Slot: } ;;
+    '#'*'Serial: '*) serial=${line#*Serial: } serial=${serial%%,*} slot=${line##*Slot: } legacy='' ;;
     '#'*'Name: '*) name=${line#*Name: } ;;
     '#'*'PIN policy: '*) pin=${line#*PIN policy: } pin=${pin%% *} ;;
     '#'*'Touch policy: '*) touch=${line#*Touch policy: } touch=${touch%% *} ;;
-    age1yubikey1*)
-      listed=no
-      case "
-$recipients
-" in *"
-$line
-"*) listed=yes ;; esac
-      printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$listed" "$line" "$serial" "$slot" "$name" "$pin" "$touch"
+    '#'*'Legacy recipient: '*) legacy=${line#*Legacy recipient: } ;;
+    age1*)
+      # Since 0.6 age-plugin-yubikey lists an age1tag1 recipient and only mentions the
+      # age1yubikey1 one in a comment. A slot is listed under either form, the one in
+      # recipients.txt is printed so callers can look it up there, a new slot gets the
+      # age1yubikey1 form to match the others.
+      recipient=${legacy:-$line} listed=no
+      for r in "$line" "$legacy"; do
+        if [ -n "$r" ] && printf '%s\n' "$recipients" | grep -qxF -- "$r"; then
+          recipient=$r listed=yes
+        fi
+      done
+      printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$listed" "$recipient" "$serial" "$slot" "$name" "$pin" "$touch"
       ;;
     esac
   done
