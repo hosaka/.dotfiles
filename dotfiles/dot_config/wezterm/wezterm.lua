@@ -8,7 +8,6 @@ if wezterm.config_builder then
 	config = wezterm.config_builder()
 end
 
-config.default_domain = "WSL:Ubuntu"
 config.window_close_confirmation = "NeverPrompt"
 
 config.color_scheme = "Tokyo Night Moon"

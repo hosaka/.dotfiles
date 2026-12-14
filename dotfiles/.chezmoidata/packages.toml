@@ -1,50 +1,10 @@
-[packages.apt]
-remove = []
-
-[packages.apt.common]
-packages = ["curl", "bat", "fd-find", "git", "ripgrep", "zoxide", "wget"]
-
-[packages.apk]
-remove = []
-
-[packages.apk.common]
-packages = [
-  "atuin@edge",
-  "atuin-sync@edge",
-  "bat",
-  "chezmoi@edge",
-  "curl",
-  "delta",
-  "difftastic",
-  "dua@edge",
-  "duf@edge",
-  "eza",
-  "fd",
-  "git",
-  "just@edge",
-  "lazygit@edge",
-  # "prek@edge",       # when available
-  "procs@edge",
-  "ripgrep",
-  "starship@edge",
-  "zoxide",
-  "wget",
-]
-
-[packages.xbps]
-# when removing a package from a list, place it here and it will
-# be removed next time you run chezmoi apply
-remove = []
-
-# Each group below is named after a data flag from .chezmoi.toml.tmpl and is
-# only used when that flag is true, `common` is always used. `services` are
-# runit services that the group needs enabled, they are not enabled by chezmoi
-# automatically
+# Package profiles for `just profile` (see ~/.config/just/profile).
 #
-# instead use `just profile on` to turn a profile on and enable dependent services
-# after installing (see ~/.config/just/profile)
+# `common` is always on. A table inside a profile is a child profile, e.g.
+# [packages.dev.python] is `dev:python`, turning it on turns on `dev` as well.
+# `services` are runit services that the profile links.
 
-[packages.xbps.common]
+[packages.common]
 packages = [
   "NetworkManager",
   "7zip",
@@ -98,7 +58,7 @@ services = [
   "socklog-unix",
 ]
 
-[packages.xbps.desktop]
+[packages.desktop]
 packages = [
   "adw-gtk3",
   "bibata-cursor-themes",
@@ -147,12 +107,12 @@ packages = [
 ]
 services = ["bluetoothd", "greetd", "turnstiled"]
 
-[packages.xbps.nvidia]
+[packages.nvidia]
 packages = [
   "nvidia", # nonfree, nvidia_drm modeset is on by default (version 595)
 ]
 
-[packages.xbps.personal]
+[packages.personal]
 packages = [
   "aerc",
   "age",
@@ -177,11 +137,11 @@ services = [
 ]
 
 # todo: probably needs an `mdns` entry in /etc/nsswitch.conf in system/ files
-[packages.xbps.printing]
+[packages.printing]
 packages = ["cups", "cups-filters", "avahi", "nss-mdns"]
 services = ["cupsd", "avahi-daemon"]
 
-[packages.xbps.development]
+[packages.dev]
 packages = [
   "StyLua",
   "bash-language-server",
@@ -196,7 +156,7 @@ packages = [
   "lazygit",
   "lua-language-server",
   "netcat",
-  "mise",                 # run_once_10-install-mise.sh installs it on other distributions
+  "mise",
   "prek",
   "rsync",
   "shellcheck",
@@ -209,7 +169,7 @@ packages = [
   # "tree-sitter",           # when it's 0.26
 ]
 
-[packages.xbps.development.android]
+[packages.dev.android]
 packages = [
   "android-tools",
   "android-udev-rules",
@@ -217,11 +177,11 @@ packages = [
 ]
 
 # todo: the user needs to be in the docker group
-[packages.xbps.development.docker]
+[packages.dev.docker]
 packages = ["docker", "docker-buildx", "docker-compose"]
 
-[packages.xbps.development.python]
+[packages.dev.python]
 packages = ["ruff", "ty", "uv"]
 
-[packages.xbps.development.zig]
+[packages.dev.zig]
 packages = ["zig", "zls"]

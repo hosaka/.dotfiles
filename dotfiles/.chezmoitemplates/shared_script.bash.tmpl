@@ -10,7 +10,7 @@ set -o pipefail # use last non-zero exit code in a pipeline
 # trap '_trap ${LINENO} ${BASH_LINENO} "${BASH_COMMAND}" "${FUNCNAME[*]}" "${0}" "${BASH_SOURCE[0]}"' EXIT INT TERM SIGINT SIGQUIT SIGTERM
 
 {{ template "shared_functions.bash" . }}
-SUDO=$(which_sudo)
+tag=chezmoi
 # LOGFILE="${HOME}/.chezmoi/logs/$(basename "$0").log"
 
 # Log errors and cleanup when an error is trapped, called by `trap`

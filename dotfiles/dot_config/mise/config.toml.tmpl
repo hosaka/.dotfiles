@@ -2,7 +2,7 @@
 usage = "latest"
 
 {{- if ne .chezmoi.os "windows" }}
-{{- if .development }}
+{{- if has "dev" .profiles }}
 tree-sitter = "latest"
 {{- end }}
 {{- end }}

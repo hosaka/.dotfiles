@@ -1,10 +1,9 @@
-# Void Linux only for now.
-#
-# Profiles are the chezmoi data flags from .chezmoi.toml.tmpl. Each one has a group in
-# .chezmoidata/packages.toml with xbps packages and runit services.
 import '../common.just'
 
 config := config_directory() / "chezmoi/chezmoi.toml"
+
+# profile management functions, `{{ profiles }}` defines them in a recipe.
+profiles := '. ' + quote(source_directory() / 'profiles.sh')
 
 alias s := status
 
@@ -15,108 +14,253 @@ alias s := status
 
 [doc('show which profiles are on (alias `s`)')]
 [no-cd]
-@status: (onpath 'jq')
-    { printf 'profile\tstate\n'; chezmoi data --format json | jq -r '. as $data | .packages.xbps | keys[] \
-      | select(. != "common" and . != "remove") \
-      | [., if $data[.] then "on" else "off" end] | @tsv'; } | column -t -s "$(printf '\t')"
-
-# note: the profiles patterns list the groups in .chezmoidata/packages.toml, keep them in sync
-[arg('profiles', pattern='desktop|nvidia|personal|development')]
-[doc('turn profiles on: install packages, apply dotfiles and system files, link services')]
-[no-cd]
-on +profiles: (onpath 'jq') (_set "true" profiles) && status
+[no-exit-message]
+status: (onpath 'jq') (onpath 'xbps-query')
     #!/usr/bin/env bash
     set -euo pipefail
     {{ logger }}
+    {{ profiles }}
+    has_list || error "the chezmoi config has no profiles list yet, run 'chezmoi init' first"
 
-    # Render the config from .chezmoi.toml.tmpl again, it keeps the flags that _set
-    # wrote. An ISO install inherits a config rendered for the live user, its age paths
-    # point at the live user's home until this runs.
-    chezmoi init --no-tty
-
-    # the packages script runs again, its package list changed with the flags
-    chezmoi apply
-
-    # applies the system/ config, only for the software that is installed
-    info "applying the system files to / (as root)"
-    {{ sudo }} chezmoi --source "$HOME/.local/share/chezmoi/system" --destination / apply
-
-    data=$(chezmoi data --format json)
-    for profile in {{ profiles }}; do
-      for service in $(jq -r --arg p "$profile" '.packages.xbps[$p].services[]?' <<<"$data"); do
-        [ ! -e "/var/service/$service" ] || continue
-        if [ ! -d "/etc/sv/$service" ]; then
-          warning "$service: /etc/sv/$service does not exist, is its package installed?"
-          continue
-        fi
-        info "linking /etc/sv/$service into /var/service"
-        {{ sudo }} ln -s "/etc/sv/$service" /var/service/
-        info "$service linked, runit starts it within 5 seconds"
-      done
+    { printf 'profile\tstate\n'
+      query '(.profiles // []) as $on | profiles[] | select(.name != "common")
+        | [.name, if (.name | IN($on[])) then "on" else "off" end] | @tsv'
+    } | column -t -s "$(printf '\t')"
+    for name in $(unknown); do
+      warning "$name is on, but packages.toml has no such profile"
     done
+    in_sync || warning "the system differs from the profiles, run 'just profile sync'"
 
-# note: the profiles patterns list the groups in .chezmoidata/packages.toml, keep them in sync
-[arg('profiles', pattern='desktop|nvidia|personal|development')]
-[doc('turn profiles off: unlink services, remove packages nothing else needs')]
+[arg('profiles', help='e.g. `desktop` or `dev:python`, which turns on `dev` as well')]
+[doc('turn profiles on: install their packages, apply dotfiles and system files, link services')]
 [no-cd]
-off +profiles: (onpath 'jq') (onpath 'sv') (onpath 'xbps-remove') (_confirm-off profiles) (_set "false" profiles) && status
-    #!/usr/bin/env bash
-    set -euo pipefail
-    {{ logger }}
+on +profiles: (onpath 'jq') (_change "on" profiles)
 
-    # packages or services of a profile that common and the profiles still on do
-    # not list, the flags are already off at this point
-    data=$(chezmoi data --format json)
-    leftover() {
-      jq -r --arg p "$1" --arg kind "$2" '. as $data | .packages.xbps as $groups
-        | [$groups | to_entries[]
-          | select(.key != "remove" and (.key == "common" or $data[.key] == true))
-          | .value[$kind][]?] as $keep
-        | ($groups[$p][$kind] // []) - $keep | .[]' <<<"$data"
-    }
+[arg('profiles', help='e.g. `dev`, which turns off `dev:python` and the other children as well')]
+[doc('turn profiles off: remove the packages nothing else needs, unlink their services')]
+[no-cd]
+off +profiles: (onpath 'jq') (_change "off" profiles)
 
-    packages=()
-    for profile in {{ profiles }}; do
-      for service in $(leftover "$profile" services); do
-        [ -L "/var/service/$service" ] || continue
-        {{ sudo }} sv stop "$service" || true
-        {{ sudo }} rm "/var/service/$service"
-        info "$service stopped and unlinked"
-      done
-      for package in $(leftover "$profile" packages); do
-        ! xbps-query "$package" >/dev/null 2>&1 || packages+=("$package")
-      done
-    done
+[doc('install and remove packages to match the profiles, apply system files, link services')]
+[no-cd]
+sync: (_sync "yes")
 
-    # Mark them as dependencies, `xbps-remove -o` then removes the ones nothing
-    # depends on, with their own orphaned dependencies. It lists everything first,
-    # including orphans that were already there.
-    [ ${#packages[@]} -eq 0 ] || {{ sudo }} xbps-pkgdb -m auto "${packages[@]}"
-    {{ sudo }} xbps-remove -o
-    info "dotfiles of these profiles are left in place, chezmoi no longer manages them"
-
-# turning desktop off from inside a desktop session ends it halfway through `off`
+# work out the new profiles list and sync with it, the sync writes it to the config
 [no-cd]
 [no-exit-message]
-_confirm-off +profiles:
+_change state +names:
     #!/usr/bin/env bash
     set -euo pipefail
     {{ logger }}
 
-    for profile in {{ profiles }}; do
-      if [ "$profile" = desktop ]; then
-        warning "this stops greetd, a running desktop session ends with it, use a TTY"
-        yono "turn the desktop profile off?" || exit 1
-      fi
+    # Render the config from .chezmoi.toml.tmpl again first. An ISO install inherits a
+    # config rendered for the live user, its age paths point at the live user's home
+    # until this runs.
+    chezmoi init --no-tty
+    grep -qE '^\s*profiles\s*=' {{ quote(config) }} ||
+      error "{{ config }} has no profiles list, is .chezmoi.toml.tmpl up to date?"
+    {{ profiles }}
+
+    read -ra args <<<{{ quote(names) }}
+    mapfile -t known < <(names)
+    mapfile -t list < <(listed)
+
+    for arg in "${args[@]}"; do
+      [ "$arg" != common ] || error "common is always on"
+      contains "$arg" "${known[@]}" || error "$arg is not a profile, see 'just profile status'"
     done
 
-# set the flags in the chezmoi config, chezmoi has no command for setting a single flag
+    changes=()
+    if [ {{ state }} = on ]; then
+      for arg in "${args[@]}"; do
+        if contains "$arg" "${list[@]}"; then
+          info "$arg is already on"
+          continue
+        fi
+        # dev:python turns on dev first
+        chain=()
+        name=$arg
+        while chain=("$name" "${chain[@]}") && [[ $name == *:* ]]; do name=${name%:*}; done
+        for name in "${chain[@]}"; do
+          contains "$name" "${list[@]}" || list+=("$name") changes+=("$name")
+        done
+      done
+    else
+      # dev turns off dev:python as well
+      for arg in "${args[@]}"; do
+        found=
+        for name in "${list[@]}"; do
+          if [ "$name" = "$arg" ] || [[ $name == "$arg":* ]]; then
+            found=1
+            contains "$name" "${changes[@]}" || changes+=("$name")
+          fi
+        done
+        [ -n "$found" ] || info "$arg is already off"
+      done
+      keep=()
+      for name in "${list[@]}"; do
+        contains "$name" "${changes[@]}" || keep+=("$name")
+      done
+      list=("${keep[@]}")
+    fi
+    if [ ${#changes[@]} -eq 0 ]; then
+      in_sync || warning "the system differs from the profiles, run 'just profile sync'"
+      exit 0
+    fi
+
+    info "turning {{ state }} $(list_of "${changes[@]}")"
+    if [ {{ state }} = off ] && contains desktop "${changes[@]}"; then
+      warning "this stops greetd, a running desktop session ends with it, use a TTY"
+      yono "turn the desktop profile off?" || exit 1
+    fi
+
+    just=({{ quote(just_executable()) }} --justfile {{ quote(module_file()) }})
+    VAST_PROFILES=$(jq -nc '$ARGS.positional' --args "${list[@]}") \
+      "${just[@]}" _sync {{ if state == "on" { "yes" } else { "no" } }}
+
+    info "applying the dotfiles"
+    chezmoi apply
+    if [ {{ state }} = off ]; then
+      info "the dotfiles of $(list_of "${changes[@]}") are left in place, chezmoi no longer manages them"
+    fi
+    "${just[@]}" status
+
+# confirm is `no` when `off` has already asked about the desktop profile. The list
+# in VAST_PROFILES is written once packages changed, until then a cancelled prompt
+# leaves everything as it was.
 [no-cd]
-_set value +profiles:
+[no-exit-message]
+_sync confirm: (onpath 'jq') (onpath 'xbps-create') (onpath 'xbps-rindex') (onpath 'sv')
     #!/usr/bin/env bash
     set -euo pipefail
+    {{ logger }}
+    {{ profiles }}
+    has_list || error "the chezmoi config has no profiles list yet, run 'chezmoi init' first"
 
-    # the `  flag = value` lines that .chezmoi.toml.tmpl renders
-    for profile in {{ profiles }}; do
-      sed -i -E "s/^(\s*$profile\s*=\s*).*/\1{{ value }}/" {{ quote(config) }}
+    commit() {
+      [ -z "${VAST_PROFILES:-}" ] ||
+        sed -i -E "s|^(\s*profiles\s*=\s*).*|\1$VAST_PROFILES|" {{ quote(config) }}
+    }
+
+    for name in $(unknown); do
+      warning "$name is on, but packages.toml has no such profile, skipping it"
     done
+
+    mapfile -t stale < <(stale)
+    stale_names=()
+    for meta in "${stale[@]}"; do
+      stale_names+=("$(profile_of "$meta")")
+    done
+    if [ {{ confirm }} = yes ] && grep -qx vast-profile-desktop < <(printf '%s\n' "${stale[@]}"); then
+      warning "this stops greetd, a running desktop session ends with it, use a TTY"
+      yono "turn the desktop profile off?" || exit 1
+    fi
+
+    # a new vast-profile-<name> for every profile that is not installed or whose
+    # packages changed, the repository is only needed to install them
+    tmp=$(mktemp -d)
+    trap 'rm -rf "$tmp"' EXIT
+    mkdir "$tmp/empty" "$tmp/repo"
+    version=$(date -u +%Y%m%d.%H%M%S)_1
+    changed=() changed_names=()
+    while read -r meta name deps; do
+      if xbps-query "$meta" >/dev/null 2>&1 && [ "$(deps_of "$meta")" = "$deps" ]; then
+        continue
+      fi
+      (cd "$tmp/repo" && xbps-create -A noarch -n "$meta-$version" -s "vast profile $name" \
+        ${deps:+-D "$deps"} ../empty >/dev/null)
+      changed+=("$meta") changed_names+=("$name")
+    done < <(wanted)
+
+    if [ ${#changed[@]} -gt 0 ]; then
+      xbps-rindex -a "$tmp"/repo/*.xbps >/dev/null
+      header "installing the packages of $(list_of "${changed_names[@]}")"
+      rc=0
+      {{ sudo }} xbps-install -S --repository="$tmp/repo" "${changed[@]}" || rc=$?
+      if [ $rc -eq 16 ]; then
+        warning "xbps needs to be updated first"
+        {{ sudo }} xbps-install -u xbps
+        {{ sudo }} xbps-install --repository="$tmp/repo" "${changed[@]}"
+      elif [ $rc -ne 0 ]; then
+        exit $rc
+      fi
+      # xbps exits 0 when its prompt is answered no
+      for meta in "${changed[@]}"; do
+        [ "$(xbps-query -p pkgver "$meta" 2>/dev/null)" = "$meta-$version" ] ||
+          error "cancelled, the profiles were not changed"
+      done
+      commit
+    fi
+
+    # Profiles that are off become orphans, `xbps-remove -o` removes them with what
+    # only they needed, and what a profile no longer lists. It lists every orphan,
+    # including ones that were already there.
+    if [ ${#stale[@]} -gt 0 ] || [ ${#changed[@]} -gt 0 ]; then
+      if [ ${#stale[@]} -gt 0 ]; then
+        header "removing the packages of $(list_of "${stale_names[@]}")"
+        {{ sudo }} xbps-pkgdb -m auto "${stale[@]}"
+      fi
+      if [ -n "$(xbps-remove -n -o)" ]; then
+        [ ${#stale[@]} -gt 0 ] || header "removing the packages that no profile lists anymore"
+        {{ sudo }} xbps-remove -o
+      fi
+      kept=() kept_names=()
+      for i in "${!stale[@]}"; do
+        ! xbps-query "${stale[i]}" >/dev/null 2>&1 || kept+=("${stale[i]}") kept_names+=("${stale_names[i]}")
+      done
+      if [ ${#kept[@]} -gt 0 ]; then
+        {{ sudo }} xbps-pkgdb -m manual "${kept[@]}"
+        [ ${#changed[@]} -gt 0 ] || error "cancelled, the profiles were not changed"
+        warning "the packages of $(list_of "${kept_names[@]}") stay installed until the next 'just profile sync'"
+      fi
+    fi
+    commit
+
+    # the profiles that are on stay installed, also after an interrupted sync, and
+    # the packages they list belong to them, xbps removes them with the profile
+    mapfile -t manual < <(xbps-query -m | sed 's/-[^-]*$//' | csort)
+    mapfile -t loose < <(LC_ALL=C comm -23 <(wanted | cut -d' ' -f1 | csort) <(printf '%s\n' "${manual[@]}"))
+    if [ ${#loose[@]} -gt 0 ]; then
+      info "marking ${loose[*]} as installed by hand again, a sync was interrupted"
+      {{ sudo }} xbps-pkgdb -m manual "${loose[@]}"
+    fi
+    mapfile -t owned < <(LC_ALL=C comm -12 <(printf '%s\n' "${manual[@]}") <(wanted_packages | csort))
+    if [ ${#owned[@]} -gt 0 ]; then
+      info "packages installed by hand that belong to a profile now: ${owned[*]}"
+      {{ sudo }} xbps-pkgdb -m auto "${owned[@]}"
+    fi
+
+    # services that only profiles that are off list, runit stops the ones whose
+    # package is gone once they are unlinked
+    for service in $(LC_ALL=C comm -23 <(all_services | csort) <(wanted_services | csort)); do
+      [ -L "/var/service/$service" ] || continue
+      info "stopping and unlinking $service"
+      {{ sudo }} sv stop "$service" >/dev/null 2>&1 || true
+      {{ sudo }} rm "/var/service/$service"
+    done
+
+    # the system/ config, only for the software that is installed. The second
+    # column of `chezmoi status` is what apply would do.
+    info "comparing the system files with / (as root)"
+    system=(chezmoi --source "$HOME/.local/share/chezmoi/system" --destination /)
+    mapfile -t differ < <({{ sudo }} "${system[@]}" status --path-style absolute | awk '{
+      s = substr($0, 2, 1)
+      if (s != " ") print (s == "A" ? "new     " : s == "D" ? "removed " : s == "R" ? "runs    " : "changed ") substr($0, 4)
+    }')
+    if [ ${#differ[@]} -gt 0 ]; then
+      info "applying the system files:"
+      printf '  %s\n' "${differ[@]}" >&2
+      {{ sudo }} "${system[@]}" apply
+    fi
+
+    for service in $(wanted_services); do
+      [ ! -e "/var/service/$service" ] || continue
+      if [ ! -d "/etc/sv/$service" ]; then
+        warning "$service: /etc/sv/$service does not exist, is its package installed?"
+        continue
+      fi
+      info "linking $service, runit starts it within 5 seconds"
+      {{ sudo }} ln -s "/etc/sv/$service" /var/service/
+    done
+
+    ! in_sync || success "the system matches the profiles"

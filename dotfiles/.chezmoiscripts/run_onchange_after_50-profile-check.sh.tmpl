@@ -1,0 +1,17 @@
+{{- if eq .osid "linux-void" -}}
+#!/usr/bin/env bash
+# Runs when the package lists or the profiles that are on change, only
+# `just profile` installs packages.
+
+{{ template "shared_script.bash.tmpl" . }}
+VAST_PROFILE_DATA=$(cat <<'EOF'
+{{ dict "packages" .packages "profiles" .profiles | toJson }}
+EOF
+)
+# shellcheck source=../dot_config/just/profile/profiles.sh
+. ~/.config/just/profile/profiles.sh
+
+if ! has jq || ! in_sync; then
+  warning "package lists changed, run 'just profile sync'"
+fi
+{{- end }}

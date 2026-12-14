@@ -93,7 +93,7 @@ new: (onpath 'jq') (onpath 'git') (onpath 'age') (onpath 'age-plugin-yubikey')
       IFS=$'\t' read -r _ _ serial slot name pin touch <<<"${unlisted[i]}"
       printf '%2d) YubiKey %s slot %s: %s (PIN %s, touch %s)\n' $((i + 1)) "$serial" "$slot" "$name" "${pin,,}" "${touch,,}"
     done
-    printf '%s ' "${bold}${yellow}[$tag]${reset} add which one to recipients.txt and re-encrypt the encrypted files? [1-${#unlisted[@]}, enter cancels]" >&2
+    prompt "add which one to recipients.txt and re-encrypt the encrypted files? [1-${#unlisted[@]}, enter cancels]"
     read -r n || n=
     if ! [[ $n =~ ^[0-9]+$ ]] || ((n < 1 || n > ${#unlisted[@]})); then exit 1; fi
 
@@ -130,7 +130,7 @@ remove: (onpath 'jq') (onpath 'git') (onpath 'age') (onpath 'age-plugin-yubikey'
         printf '%2d) %s (not plugged in)\n' $((i + 1)) "${listed[i]}"
       fi
     done
-    printf '%s ' "${bold}${yellow}[$tag]${reset} remove which one from recipients.txt and re-encrypt the encrypted files? [1-${#listed[@]}, enter cancels]" >&2
+    prompt "remove which one from recipients.txt and re-encrypt the encrypted files? [1-${#listed[@]}, enter cancels]"
     read -r n || n=
     if ! [[ $n =~ ^[0-9]+$ ]] || ((n < 1 || n > ${#listed[@]})); then exit 1; fi
 

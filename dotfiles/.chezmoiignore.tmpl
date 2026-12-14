@@ -35,7 +35,7 @@
 .var/
 {{- end }}
 
-{{- if not .desktop }}
+{{- if not (has "desktop" .profiles) }}
 .config/alacritty
 .config/fontconfig
 .config/foot
@@ -60,7 +60,7 @@
 .face
 {{- end }}
 
-{{- if not .personal }}
+{{- if not (has "personal" .profiles) }}
 .config/aerc
 .config/atuin
 .config/halloy
@@ -73,7 +73,7 @@
 .ssh/config
 {{- end }}
 
-{{- if not .development }}
+{{- if not (has "dev" .profiles) }}
 .config/forgejo-cli
 .config/lazygit
 .config/mise
@@ -86,11 +86,11 @@
        are skipped until a YubiKey from recipients.txt is plugged in and readable */ -}}
 
 {{- $encrypted := list }}
-{{- if .personal }}
+{{- if has "personal" .profiles }}
   {{ $encrypted = append $encrypted ".config/aerc/accounts.conf" }}
 {{ end }}
 
-{{- if .development }}
+{{- if has "dev" .profiles }}
   {{ $encrypted = append $encrypted ".wakatime.cfg" }}
 {{ end }}
 

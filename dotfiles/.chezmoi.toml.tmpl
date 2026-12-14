@@ -1,7 +1,15 @@
-{{- $desktop := promptBoolOnce . "desktop" "Is this a desktop computer? (y/N)" -}}
-{{- $personal := promptBoolOnce . "personal" "Is this a personal computer? (y/N)" -}}
-{{- $development := promptBoolOnce . "development" "Do you do development on this computer? (y/N)" -}}
-{{- $nvidia := promptBoolOnce . "nvidia" "Does this computer have an NVIDIA GPU? (y/N)" -}}
+{{- /* the profiles that are on, `just profile on|off` edits the list */ -}}
+{{- $profiles := list -}}
+{{- if hasKey . "profiles" -}}
+{{-   $profiles = .profiles -}}
+{{- else -}}
+{{- /* configs from before the list have a flag per profile */ -}}
+{{-   range $flag, $profile := dict "desktop" "desktop" "personal" "personal" "development" "dev" "nvidia" "nvidia" -}}
+{{-     if get $ $flag -}}
+{{-       $profiles = append $profiles $profile -}}
+{{-     end -}}
+{{-   end -}}
+{{- end -}}
 
 {{- $osid := .chezmoi.os -}}
 {{- if hasKey .chezmoi.osRelease "id" -}}
@@ -15,8 +23,5 @@ encryption = "age"
   recipientsFile = {{ joinPath .chezmoi.workingTree "recipients.txt" | quote }}
 
 [data]
-  desktop     = {{ $desktop }}
-  personal    = {{ $personal }}
-  development = {{ $development }}
-  nvidia      = {{ $nvidia }}
-  osid        = {{ $osid | quote }}
+  profiles = {{ $profiles | toJson }}
+  osid     = {{ $osid | quote }}

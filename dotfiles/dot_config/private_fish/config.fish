@@ -33,8 +33,3 @@ if has bat
   set -gx MANPAGER "batman"
 end
 
-if on_wsl
-  # avoid issues with gpg not recognising smartcards
-  set -gx GPG_TTY $(tty)
-end
-
