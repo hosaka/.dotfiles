@@ -16,5 +16,5 @@ Not all configuration entries can be controlled by `user.js`. For additional pri
 The policies live in the system source ([system/etc/firefox/policies/policies.json](../../../../system/etc/firefox/policies/policies.json)) and are installed with the rest of the system files:
 
 ```bash
-sdot apply /etc/firefox/policies/policies.json
+just dot system apply /etc/firefox/policies/policies.json
 ```

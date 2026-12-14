@@ -10,7 +10,7 @@ alias s := status
 [doc('list recipes (default)')]
 [no-cd]
 @help:
-    just --justfile ~/.justfile --list=profile --no-aliases
+    just --justfile {{ justfile() }} --list profile --no-aliases
 
 [doc('show which profiles are on (alias `s`)')]
 [no-cd]
@@ -244,15 +244,14 @@ _sync confirm: (onpath 'jq') (onpath 'xbps-create') (onpath 'xbps-rindex') (onpa
     # the system/ config, only for the software that is installed. The second
     # column of `chezmoi status` is what apply would do.
     info "comparing the system files with / (as root)"
-    system=(chezmoi --source "$HOME/.local/share/chezmoi/system" --destination /)
-    mapfile -t differ < <({{ sudo }} "${system[@]}" status --path-style absolute | awk '{
+    mapfile -t differ < <({{ chezmoi_system }} status --path-style absolute | awk '{
       s = substr($0, 2, 1)
       if (s != " ") print (s == "A" ? "new     " : s == "D" ? "removed " : s == "R" ? "runs    " : "changed ") substr($0, 4)
     }')
     if [ ${#differ[@]} -gt 0 ]; then
       info "applying the system files:"
       printf '  %s\n' "${differ[@]}" >&2
-      {{ sudo }} "${system[@]}" apply
+      {{ chezmoi_system }} apply
     fi
 
     for service in $(wanted_services); do

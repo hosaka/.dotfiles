@@ -5,7 +5,20 @@ import '../common.just'
 [doc('list recipes (default)')]
 [no-cd]
 @help:
-    just --justfile ~/.justfile --list dot --no-aliases --list-submodules
+    just --justfile {{ justfile() }} --list --no-aliases
+
+[doc('open the dotfiles repository in lazygit')]
+[no-cd]
+gg: (onpath 'lazygit')
+    lazygit --path "$(chezmoi execute-template '{{{{ .chezmoi.workingTree }}')"
+
+[arg('args', help='A chezmoi command, e.g. `diff` or `apply /etc/greetd/config.toml`')]
+[doc('run chezmoi as root on the system files, system/ in the repository applies to /')]
+[no-cd]
+[no-exit-message]
+[positional-arguments]
+@system *args:
+    {{ chezmoi_system }} "$@"
 
 [arg('files', help='Deployed files or *.age source files, all of them by default')]
 [doc('encrypt deployed files into the source (adds unmanaged ones), by default the changed ones')]
@@ -48,7 +61,7 @@ encrypt *files: (onpath 'jq') (onpath 'age') (onpath 'age-plugin-yubikey')
       mv "$source.tmp" "$source"
       touch -r "$target" "$source"
       success "encrypted $name"
-    done 3< <(just --justfile ~/.justfile dot _entries "$@")
+    done 3< <(just --justfile {{ justfile() }} _entries "$@")
 
 [arg('files', help='Deployed files or *.age source files, all of them by default')]
 [doc('decrypt source files to where they are deployed, by default the changed ones')]
@@ -83,7 +96,7 @@ decrypt *files: (onpath 'jq') (onpath 'age') (onpath 'age-plugin-yubikey')
       mv "$tmp" "$target"
       touch -r "$source" "$target"
       success "decrypted $name"
-    done 3< <(just --justfile ~/.justfile dot _entries "$@")
+    done 3< <(just --justfile {{ justfile() }} _entries "$@")
 
 # `<target>\t<source>` for each encrypted file, the deployed ones by default or the given
 # deployed or *.age source files, the source is empty (last, read keeps it) for a file
@@ -110,9 +123,5 @@ _entries *files:
       fi
     done
 
-# keys for dotfiles encryption and decryption (alias `k`)
+# keys for dotfiles encryption and decryption
 mod key 'key.just'
-[no-cd]
-[private]
-@k *args:
-    just --justfile ~/.justfile dot key {{ args }}

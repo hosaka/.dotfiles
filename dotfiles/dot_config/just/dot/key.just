@@ -7,7 +7,7 @@ alias s := status
 [doc('list recipes (default)')]
 [no-cd]
 @help:
-    just --justfile ~/.justfile --list dot key --no-aliases
+    just --justfile {{ justfile() }} --list key --no-aliases
 
 [doc('show recipients, plugged in YubiKeys and encrypted files (alias `s`)')]
 [no-cd]
@@ -70,7 +70,7 @@ status: (onpath 'jq') (onpath 'git') (onpath 'age') (onpath 'age-plugin-yubikey'
 [doc('add a plugged in YubiKey to recipients.txt and re-encrypt')]
 [no-cd]
 [no-exit-message]
-new: (onpath 'jq') (onpath 'git') (onpath 'age') (onpath 'age-plugin-yubikey')
+add: (onpath 'jq') (onpath 'git') (onpath 'age') (onpath 'age-plugin-yubikey')
     #!/usr/bin/env bash
     set -euo pipefail
     {{ logger }}
@@ -85,7 +85,7 @@ new: (onpath 'jq') (onpath 'git') (onpath 'age') (onpath 'age-plugin-yubikey')
     if [ ${#unlisted[@]} -eq 0 ]; then
       info "every plugged in YubiKey is already in recipients.txt"
       yono "re-encrypt the encrypted files to recipients.txt as it is?" || exit 1
-      just --justfile ~/.justfile dot key _reencrypt
+      just --justfile {{ justfile() }} key _reencrypt
       exit 0
     fi
 
@@ -100,7 +100,7 @@ new: (onpath 'jq') (onpath 'git') (onpath 'age') (onpath 'age-plugin-yubikey')
     IFS=$'\t' read -r _ recipient serial slot name _ <<<"${unlisted[n - 1]}"
     before=$(<"$recipients")
     echo "$recipient" >>"$recipients"
-    if ! just --justfile ~/.justfile dot key _reencrypt; then
+    if ! just --justfile {{ justfile() }} key _reencrypt; then
       printf '%s\n' "$before" >"$recipients"
       error "recipients.txt is back as it was"
     fi
@@ -118,7 +118,7 @@ remove: (onpath 'jq') (onpath 'git') (onpath 'age') (onpath 'age-plugin-yubikey'
     plugged=$("$age_yubikey" --list)
     mapfile -t listed < <(grep '^age1' "$recipients")
 
-    [ ${#listed[@]} -gt 1 ] || error "recipients.txt only has one YubiKey, add another one first (just dot key new)"
+    [ ${#listed[@]} -gt 1 ] || error "recipients.txt only has one YubiKey, add another one first (just dot key add)"
     grep -q '^yes' <<<"$plugged" || error "plug in a YubiKey from recipients.txt, re-encrypting needs one to decrypt"
 
     for i in "${!listed[@]}"; do
@@ -136,7 +136,7 @@ remove: (onpath 'jq') (onpath 'git') (onpath 'age') (onpath 'age-plugin-yubikey'
 
     before=$(<"$recipients")
     grep -vxF "${listed[n - 1]}" <<<"$before" >"$recipients"
-    if ! just --justfile ~/.justfile dot key _reencrypt; then
+    if ! just --justfile {{ justfile() }} key _reencrypt; then
       printf '%s\n' "$before" >"$recipients"
       error "recipients.txt is back as it was"
     fi

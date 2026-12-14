@@ -1,55 +1,83 @@
 set minimum-version := '1.59.0'
 
+# Personal recipes, run with `just <recipe>` from anywhere in $HOME.
+# Modules live in ~/.config/just.
+
+alias d := dot
+
 [doc('list recipes (default)')]
 @help:
-    just --list --no-aliases
+    just --justfile {{ justfile() }} --list --no-aliases
 
 [doc('list recipes with submodules')]
 @list:
-    just --list --no-aliases --list-submodules
+    just --justfile {{ justfile() }} --list --no-aliases --list-submodules
 
 [arg('args', help='Recipe to show, `recipe` or `mod::recipe`')]
 [doc('show a recipe')]
 [no-exit-message]
 @show +args:
-    just --show {{ args }}
+    just --justfile {{ justfile() }} --show {{ args }}
 
 [arg('args', help='Recipe to show the usage of, `recipe` or `mod recipe`')]
 [doc('show a recipe usage')]
 [no-exit-message]
 @usage +args:
-    just --usage {{ args }}
+    just --justfile {{ justfile() }} --usage {{ args }}
 
-[doc('edit recipes')]
-@edit:
-    just --edit
+# Not a `mod`, just has no fallback for unknown recipes. The first argument goes to
+# ~/.config/just/dot when it names one of its recipes or modules, to chezmoi otherwise.
+# --summary lists module recipes as `key::status`, matching on the part before `::`
+# finds the modules as well.
+[arg('args', help='A recipe from `just dot help` or a chezmoi command')]
+[doc('manage dotfiles, see `just dot help` (alias `d`)')]
+[no-cd]
+[no-exit-message]
+[positional-arguments]
+dot *args:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    module=~/.config/just/dot/justfile
+    if [ $# -eq 0 ]; then
+      exec just --justfile "$module" help
+    elif just --justfile "$module" --summary | tr ' ' '\n' | sed 's/::.*//' | grep -qxF -- "$1"; then
+      exec just --justfile "$module" "$@"
+    else
+      exec chezmoi "$@"
+    fi
 
 # git shortcuts (alias `g`)
 mod git '~/.config/just/git'
+[no-cd]
+[no-exit-message]
+[positional-arguments]
 [private]
 @g *args:
-    just git {{ args }}
+    just --justfile {{ justfile() }} git "$@"
 
 # usb management (alias `u`)
 mod usb '~/.config/just/usb'
+[no-cd]
+[no-exit-message]
+[positional-arguments]
 [private]
 @u *args:
-    just usb {{ args }}
+    just --justfile {{ justfile() }} usb "$@"
 
 # yubikey management (alias `y`)
 mod yubi '~/.config/just/yubi'
+[no-cd]
+[no-exit-message]
+[positional-arguments]
 [private]
 @y *args:
-    just yubi {{ args }}
+    just --justfile {{ justfile() }} yubi "$@"
 
 # profiles management (alias `p`)
 mod profile '~/.config/just/profile'
+[no-cd]
+[no-exit-message]
+[positional-arguments]
 [private]
 @p *args:
-    just profile {{ args }}
-
-# dotfiles management (alias `d`)
-mod dot '~/.config/just/dot'
-[private]
-@d *args:
-    just dot {{ args }}
+    just --justfile {{ justfile() }} profile "$@"
