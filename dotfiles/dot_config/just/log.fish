@@ -12,7 +12,7 @@ function _log_prefix
   set -q tag[1]; and set name $tag
   switch "$CI"
     case '' false
-      printf '[%s][%s]' $name (date +%T)
+      printf '[%s][%s]' (date +%T) $name
     case '*'
       printf '[%s]' $name
   end
