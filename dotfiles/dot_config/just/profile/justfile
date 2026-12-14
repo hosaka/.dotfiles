@@ -162,10 +162,12 @@ _sync confirm: (onpath 'jq') (onpath 'xbps-create') (onpath 'xbps-rindex') (onpa
     trap 'rm -rf "$tmp"' EXIT
     mkdir "$tmp/empty" "$tmp/repo"
     version=$(date -u +%Y%m%d.%H%M%S)_1
-    changed=() changed_names=()
+    changed=() changed_names=() dropped=()
     while read -r meta name deps; do
-      if xbps-query "$meta" >/dev/null 2>&1 && [ "$(deps_of "$meta")" = "$deps" ]; then
-        continue
+      if xbps-query "$meta" >/dev/null 2>&1; then
+        old=$(deps_of "$meta")
+        [ "$old" != "$deps" ] || continue
+        mapfile -t -O ${#dropped[@]} dropped < <(LC_ALL=C comm -23 <(tr ' ' '\n' <<<"$old" | csort) <(tr ' ' '\n' <<<"$deps" | csort))
       fi
       (cd "$tmp/repo" && xbps-create -A noarch -n "$meta-$version" -s "vast profile $name" \
         ${deps:+-D "$deps"} ../empty >/dev/null)
@@ -192,38 +194,38 @@ _sync confirm: (onpath 'jq') (onpath 'xbps-create') (onpath 'xbps-rindex') (onpa
       commit
     fi
 
-    # Profiles that are off become orphans, `xbps-remove -o` removes them with what
-    # only they needed, and what a profile no longer lists. It lists every orphan,
-    # including ones that were already there.
-    if [ ${#stale[@]} -gt 0 ] || [ ${#changed[@]} -gt 0 ]; then
-      if [ ${#stale[@]} -gt 0 ]; then
-        header "removing the packages of $(list_of "${stale_names[@]}")"
-        {{ sudo }} xbps-pkgdb -m auto "${stale[@]}"
+    # `xbps-remove -R` takes what only the profiles that are off and the packages
+    # that a profile no longer lists needed with them, orphans that were already
+    # there are left for `xbps-remove -o`
+    remove=()
+    for package in "${dropped[@]}"; do
+      package=${package%%[<>=]*}
+      if [ "$(xbps-query -p automatic-install "$package" 2>/dev/null)" = yes ] && [ -z "$(xbps-query -X "$package")" ]; then
+        remove+=("$package")
       fi
-      if [ -n "$(xbps-remove -n -o)" ]; then
-        [ ${#stale[@]} -gt 0 ] || header "removing the packages that no profile lists anymore"
-        {{ sudo }} xbps-remove -o
-      fi
-      kept=() kept_names=()
+    done
+    if [ ${#stale[@]} -gt 0 ] || [ ${#remove[@]} -gt 0 ]; then
+      [ ${#stale[@]} -eq 0 ] || header "removing the packages of $(list_of "${stale_names[@]}")"
+      [ ${#remove[@]} -eq 0 ] || header "removing $(list_of "${remove[@]}"), which no profile lists anymore"
+      {{ sudo }} xbps-remove -R "${stale[@]}" "${remove[@]}"
+      kept_names=() left=()
       for i in "${!stale[@]}"; do
-        ! xbps-query "${stale[i]}" >/dev/null 2>&1 || kept+=("${stale[i]}") kept_names+=("${stale_names[i]}")
+        ! xbps-query "${stale[i]}" >/dev/null 2>&1 || kept_names+=("${stale_names[i]}")
       done
-      if [ ${#kept[@]} -gt 0 ]; then
-        {{ sudo }} xbps-pkgdb -m manual "${kept[@]}"
+      for package in "${remove[@]}"; do
+        ! xbps-query "$package" >/dev/null 2>&1 || left+=("$package")
+      done
+      if [ ${#kept_names[@]} -gt 0 ]; then
         [ ${#changed[@]} -gt 0 ] || error "cancelled, the profiles were not changed"
         warning "the packages of $(list_of "${kept_names[@]}") stay installed until the next 'just profile sync'"
       fi
+      [ ${#left[@]} -eq 0 ] || warning "kept $(list_of "${left[@]}"), the next sync leaves orphans to 'xbps-remove -o'"
     fi
     commit
 
-    # the profiles that are on stay installed, also after an interrupted sync, and
-    # the packages they list belong to them, xbps removes them with the profile
+    # the packages that the profiles that are on list belong to them, xbps
+    # removes them with the profile
     mapfile -t manual < <(xbps-query -m | sed 's/-[^-]*$//' | csort)
-    mapfile -t loose < <(LC_ALL=C comm -23 <(wanted | cut -d' ' -f1 | csort) <(printf '%s\n' "${manual[@]}"))
-    if [ ${#loose[@]} -gt 0 ]; then
-      info "marking ${loose[*]} as installed by hand again, a sync was interrupted"
-      {{ sudo }} xbps-pkgdb -m manual "${loose[@]}"
-    fi
     mapfile -t owned < <(LC_ALL=C comm -12 <(printf '%s\n' "${manual[@]}") <(wanted_packages | csort))
     if [ ${#owned[@]} -gt 0 ]; then
       info "packages installed by hand that belong to a profile now: ${owned[*]}"
