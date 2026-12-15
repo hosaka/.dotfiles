@@ -2,17 +2,9 @@
 
 Personal dotfiles and system config managed with chezmoi and just.
 
-## Commit Conventions
-Always use Conventional Commits:
+## Docs and Notes
 
-- `feat:` - New features
-- `fix:` - Bug fixes
-- `chore:` - Maintenance tasks
-- `test:` - Tests
-- `refactor:` - Code refactoring
-- `ci:` - CI/CD changes
-- `docs:` - Documentation
-- `style:` - Code style changes
+- Go easy on the semicolons, they are ugly as fuck. Use a comma or a full stop instead to break up parts of a sentence.
 
 ## Comment Conventions
 Keep comments to a minimum — prefer code that explains itself through naming and structure.
@@ -28,6 +20,3 @@ Keep comments to a minimum — prefer code that explains itself through naming a
 
 When you do write comments, describe *why* the code does something, not *what* it is doing. Comments are in English. Do not decorate comments them with symbols or try to make them "pretty".
 
-## Docs and Notes
-
-- Go easy on the semicolons, they are ugly as fuck. Use a comma or a full stop instead to break up parts of a sentence.

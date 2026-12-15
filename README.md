@@ -1,14 +1,8 @@
 # Dotfiles
 
+[![AI:W WRITE](https://img.shields.io/badge/AI-WRITE-grey?style=flat&logoSize=auto&labelColor=13171f)](https://0rwx.com)
+
 My dotfiles and system config for Void Linux machines. [chezmoi](https://www.chezmoi.io/) deploys the files, [just](https://just.systems/) recipes handle everything around them: packages, system files, secrets.
-
-| Path | What |
-| --- | --- |
-| `dotfiles/` | chezmoi source with dotfiles for `$HOME` |
-| `system/` | a separate chezmoi source applied to `/` as root, see [system/README.md](system/README.md) |
-| `dotfiles/.chezmoidata/packages.toml` | profiles, packages and runit services |
-| `dotfiles/dot_justfile`, `dotfiles/dot_config/just/` | `~/.justfile` and its modules |
-
 
 <details><summary>
 
@@ -132,6 +126,11 @@ GITHUB_TOKEN = "github_pat_"
 ## Void Linux image
 
 [vast-mklive](https://code.hosaka.cc/hosaka/vast-mklive) builds my personal Void Linux image from this repo. It installs the packages of a few profiles and bakes in the system files and dotfiles, so an installed machine is ready to go. Changes in the dotfiles eventually end up in pre-built images.
+
+## AI Use
+> | How | Why |
+> | :--- | :--- |
+> | ![AI:W](https://github.com/jdonszelmann/0rwx.com/blob/main/static/50x50/AI-W-50x50.png?raw=true) | [AI:W](http://0rwx.com) **I use LLMs to write justfile recipes and scripts for frequently used commands and track down a problems when a config is not correct.** |
 
 ## Mirrors
 
