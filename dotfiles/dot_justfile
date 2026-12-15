@@ -64,14 +64,14 @@ mod usb '~/.config/just/usb'
 @u *args:
     just --justfile {{ justfile() }} usb "$@"
 
-# yubikey management (alias `y`)
-mod yubi '~/.config/just/yubi'
+# age secrets and gpg keys on YubiKeys (alias `k`)
+mod key '~/.config/just/key'
 [no-cd]
 [no-exit-message]
 [positional-arguments]
 [private]
-@y *args:
-    just --justfile {{ justfile() }} yubi "$@"
+@k *args:
+    just --justfile {{ justfile() }} key "$@"
 
 # profiles management (alias `p`)
 mod profile '~/.config/just/profile'

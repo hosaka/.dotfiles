@@ -1,3 +1,5 @@
+# gpg keys and user IDs on YubiKeys
+
 import '../common.just'
 
 alias s := status
@@ -5,23 +7,13 @@ alias s := status
 [doc('list recipes (default)')]
 [no-cd]
 @help:
-    just --justfile {{ justfile() }} --list yubi --no-aliases
+    just --justfile {{ justfile() }} --list key gpg --no-aliases
 
 [doc('show card status (alias `s`)')]
 [no-cd]
 [no-exit-message]
 status: (onpath 'oct')
     oct status
-
-[arg('slot', long='slot', help='PIV slot (1-20), the first free one if empty')]
-[arg('serial', long='serial', help='YubiKey to use if more than one is plugged in')]
-[doc('generate an age identity without PIN or touch')]
-[no-cd]
-[no-exit-message]
-generate name serial='' slot='': (onpath 'age-plugin-yubikey')
-    age-plugin-yubikey --generate --name {{ quote(name) }} --pin-policy never --touch-policy never \
-        {{ if serial == '' { '' } else { '--serial ' + quote(serial) } }} \
-        {{ if slot == '' { '' } else { '--slot ' + quote(slot) } }}
 
 [arg('uid', help='User ID to add, free-form but usually `Name <email@example.com>`')]
 [arg('key', long='key', help='Key to add it to (fingerprint, key ID or user ID)')]

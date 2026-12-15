@@ -6,3 +6,7 @@
 
 # No longer used, secrets are age encrypted
 .config/rbw
+
+# Replaced by .config/just/key
+.config/just/yubi
+.config/just/dot/key.just

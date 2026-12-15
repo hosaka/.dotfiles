@@ -13,7 +13,7 @@ My dotfiles and system config for Void Linux machines. [chezmoi](https://www.che
 
 </details>
 
-## New machine
+## New Machine
 
 On a machine installed from [my image](#void-linux-image) all of this is done, skip to `just profile on`. On a plain Void install:
 
@@ -48,7 +48,7 @@ just usage dot       # arguments of a recipe
 just profile         # a module on its own lists its recipes
 ```
 
-## Managing the dotfiles
+## Managing Dotfiles
 
 `just dot <args>` runs a recipe of the `dot` module, anything else goes straight to chezmoi. So the whole chezmoi CLI is there, plus a few extras:
 
@@ -62,16 +62,37 @@ just dot gg                   # lazygit on the repo
 just dot system diff          # system/ against /, as root
 just dot system apply
 
-just dot encrypt              # changed secrets back into the source
-just dot decrypt              # source secrets out to $HOME
+just dot key encrypt          # changed secrets back into the source
+just dot key decrypt          # source secrets out to $HOME
 just dot key add|remove       # add or drop a YubiKey in recipients.txt, re-encrypts everything
 ```
 
-Edit secrets where they're deployed and `just dot encrypt` them, not with `chezmoi edit`. Without arguments, encrypt and decrypt only touch the files that differ and skip one whose other side is newer.
+Edit secrets where they're deployed and `just dot key encrypt` them, not with `chezmoi edit`. Without arguments, encrypt and decrypt only touch the files that differ and skip one whose other side is newer.
 
 The plain `dot` shell alias for chezmoi still exists, `just dot` is the one to use.
 
-## Profiles
+## Using Keys
+
+`j key` handles the age secrets of the git repository you're in, encrypted to the YubiKeys in the `recipients.txt` at its root. In this repository it works on the deployed files instead, and `just dot key` runs the same recipes on it from anywhere.
+
+```bash
+j key status                  # recipients, plugged in keys, state of each secret
+j key decrypt                 # .age files out to their plaintext, only the ones that changed
+j key encrypt                 # plaintext back into the .age files, only the ones that changed
+j key encrypt path/new.key    # a new secret, path/new.key.age
+j key add|remove              # add or drop a YubiKey in recipients.txt
+j key generate <name>         # a new age identity on a YubiKey
+j key gpg status              # the OpenPGP card
+j key gpg add <uid>           # a user ID on the gpg key
+```
+
+A secret that is only ever decrypted where it's used, never to disk, can have a line in the repository's `.gitattributes`, `decrypt` then skips it:
+
+```gitattributes
+state.key.age -decrypt
+```
+
+## Managing Profiles
 
 > [!NOTE]
 > Profiles are Void only feature, it manages xbps packages. Although nothing is preventing this from being adopted to other package managers.
@@ -123,7 +144,7 @@ Comes with the `dev` profile, for per-project toolchains. Put a GitHub token in 
 GITHUB_TOKEN = "github_pat_"
 ```
 
-## Void Linux image
+## Void Linux Image
 
 [vast-mklive](https://code.hosaka.cc/hosaka/vast-mklive) builds my personal Void Linux image from this repo. It installs the packages of a few profiles and bakes in the system files and dotfiles, so an installed machine is ready to go. Changes in the dotfiles eventually end up in pre-built images.
 

@@ -1,0 +1,296 @@
+# age secrets of the git repository you're in, encrypted to the YubiKeys in its recipients.txt
+
+import '../common.just'
+
+# age.sh functions, `{{ secrets }}` defines them in a recipe
+secrets := '. ' + quote(source_directory() / 'age.sh')
+
+alias s := status
+
+[doc('list recipes (default)')]
+[no-cd]
+@help:
+    just --justfile {{ justfile() }} --list key --no-aliases
+
+[doc('show recipients, plugged in YubiKeys and the state of each secret (alias `s`)')]
+[no-cd]
+[no-exit-message]
+status: (onpath 'git') (onpath 'age') (onpath 'age-plugin-yubikey')
+    #!/usr/bin/env bash
+    set -euo pipefail
+    {{ logger }}
+    {{ secrets }}
+    repo
+
+    slots=$(yubikey_slots "$recipients")
+    readable=false
+    if grep -q '^yes' <<<"$slots"; then
+      readable=true
+      identities=$(yubikey_identities)
+    fi
+
+    # the YubiKeys in recipients.txt and the ones plugged in
+    {
+      printf 'recipient\tyubikey\tslot\tname\tpin\ttouch\trecipients.txt\tplugged in\n'
+      while read -r recipient; do
+        line=$(awk -F'\t' -v r="$recipient" '$2 == r' <<<"$slots")
+        if [ -n "$line" ]; then
+          IFS=$'\t' read -r _ _ serial slot name pin touch <<<"$line"
+          printf '%s\t%s\t%s\t%s\t%s\t%s\tyes\tyes\n' "${recipient:0:20}…" "$serial" "$slot" "$name" "$pin" "$touch"
+        else
+          printf '%s\t-\t-\t-\t-\t-\tyes\tno\n' "${recipient:0:20}…"
+        fi
+      done < <(grep '^age1' "$recipients")
+      while IFS=$'\t' read -r _ recipient serial slot name pin touch; do
+        printf '%s\t%s\t%s\t%s\t%s\t%s\tno\tyes\n' "${recipient:0:20}…" "$serial" "$slot" "$name" "$pin" "$touch"
+      done < <(grep '^no' <<<"$slots" || true)
+    } | column -t -s $'\t'
+    echo
+
+    # each plaintext compared to its .age file
+    {
+      printf 'file\tstate\trun\n'
+      while IFS=$'\t' read -r -u 3 plain age; do
+        if encrypted_only "$age"; then
+          state='encrypted only' run=-
+        elif [ ! -e "$plain" ]; then
+          state=missing run="$cmd decrypt"
+        elif ! $readable; then
+          state=unchecked run=-
+        elif cmp -s "$plain" <(age_decrypt "$age"); then
+          state='in sync' run=-
+        elif [ "$plain" -nt "$age" ]; then
+          state=changed run="$cmd encrypt"
+        else
+          state=outdated run="$cmd decrypt"
+        fi
+        printf '%s\t%s\t%s\n' "$(short_path "$plain")" "$state" "$run"
+      done 3< <(pairs)
+    } | column -t -s $'\t'
+    echo
+
+    if $readable; then
+      success "a YubiKey from recipients.txt is plugged in, the secrets can be decrypted"
+    elif $chezmoi; then
+      warning "no YubiKey from recipients.txt is readable (plugged in, pcscd running), chezmoi skips the encrypted files that aren't deployed yet"
+    else
+      warning "no YubiKey from recipients.txt is readable (plugged in, pcscd running)"
+    fi
+
+[arg('files', help='Plaintext files or their .age files, all of them by default')]
+[doc('encrypt plaintext files into their .age files (adds new ones), by default the changed ones')]
+[no-cd]
+[no-exit-message]
+[positional-arguments]
+encrypt *files: (onpath 'git') (onpath 'age') (onpath 'age-plugin-yubikey')
+    #!/usr/bin/env bash
+    set -euo pipefail
+    {{ logger }}
+    {{ secrets }}
+    repo
+    use_yubikeys
+
+    # copy the modification time over, when the plaintext and the .age file differ the newer
+    # one has the changes
+    while IFS=$'\t' read -r -u 3 plain age; do
+      name=$(short_path "$plain")
+      if [ -z "$age" ]; then
+        [ -f "$plain" ] || error "$name does not exist"
+        if $chezmoi; then
+          chezmoi add --encrypt --create "$plain" </dev/null
+          touch -r "$plain" "$(chezmoi source-path "$plain")"
+          success "added $name encrypted"
+          continue
+        fi
+        age=$plain.age
+      fi
+      [[ $age == *.age ]] || error "$name is in the repository unencrypted"
+      if [ $# -eq 0 ]; then
+        [ -e "$plain" ] || continue
+        ! cmp -s "$plain" <(age_decrypt "$age") || continue
+        if [ "$age" -nt "$plain" ]; then
+          warning "skipped $name: its .age file is newer, \`$cmd decrypt\` it first"
+          continue
+        fi
+      fi
+      [ -f "$plain" ] || error "$name does not exist"
+      if ! $chezmoi && ! git -C "$root" check-ignore -q "$plain"; then
+        error "$name is not ignored by git, add it to .gitignore before encrypting it"
+      fi
+      age_encrypt "$plain" >"$age.tmp"
+      if ! cmp -s "$plain" <(age_decrypt "$age.tmp"); then
+        rm -f "$age.tmp"
+        error "encrypted $name does not decrypt to the same content, left $(short_path "$age") as it was"
+      fi
+      mv "$age.tmp" "$age"
+      touch -r "$plain" "$age"
+      success "encrypted $name"
+    done 3< <(pairs "$@")
+
+[arg('files', help='.age files or their plaintext files, all of them by default')]
+[doc('decrypt .age files to their plaintext files, by default the changed ones')]
+[no-cd]
+[no-exit-message]
+[positional-arguments]
+decrypt *files: (onpath 'git') (onpath 'age') (onpath 'age-plugin-yubikey')
+    #!/usr/bin/env bash
+    set -euo pipefail
+    {{ logger }}
+    {{ secrets }}
+    repo
+    use_yubikeys
+
+    while IFS=$'\t' read -r -u 3 plain age; do
+      name=$(short_path "$plain")
+      [[ $age == *.age ]] || error "$name is not a secret in the repository"
+      if encrypted_only "$age"; then
+        [ $# -eq 0 ] || error "$name is only kept encrypted (-decrypt in .gitattributes)"
+        continue
+      fi
+      if ! $chezmoi && ! git -C "$root" check-ignore -q "$plain"; then
+        error "$name is not ignored by git, add it to .gitignore before decrypting it"
+      fi
+      if [ $# -eq 0 ] && [ -e "$plain" ]; then
+        ! cmp -s "$plain" <(age_decrypt "$age") || continue
+        if [ "$plain" -nt "$age" ]; then
+          warning "skipped $name: it has changes, \`$cmd encrypt\` it first"
+          continue
+        fi
+      fi
+      mkdir -p "$(dirname "$plain")"
+      # mktemp creates it 600, the decrypted content is never readable by others
+      tmp=$(mktemp "$plain.XXXXXX")
+      if ! age_decrypt "$age" >"$tmp"; then
+        rm -f "$tmp"
+        error "could not decrypt $name"
+      fi
+      mv "$tmp" "$plain"
+      touch -r "$age" "$plain"
+      success "decrypted $name"
+    done 3< <(pairs "$@")
+
+[doc('add a plugged in YubiKey to recipients.txt and re-encrypt every secret')]
+[no-cd]
+[no-exit-message]
+add: (onpath 'git') (onpath 'age') (onpath 'age-plugin-yubikey')
+    #!/usr/bin/env bash
+    set -euo pipefail
+    {{ logger }}
+    {{ secrets }}
+    repo
+    reencrypt=({{ quote(just_executable()) }} --justfile {{ quote(module_file()) }} _reencrypt)
+
+    slots=$(yubikey_slots "$recipients")
+    [ -n "$slots" ] || error "no YubiKey with an age identity is plugged in, \`j key generate\` sets one up"
+    grep -q '^yes' <<<"$slots" || error "plug in a YubiKey from recipients.txt as well, re-encrypting needs one to decrypt"
+
+    mapfile -t unlisted < <(grep '^no' <<<"$slots" || true)
+    if [ ${#unlisted[@]} -eq 0 ]; then
+      info "every plugged in YubiKey is already in recipients.txt"
+      yono "re-encrypt every secret to recipients.txt as it is?" || exit 1
+      "${reencrypt[@]}"
+      exit 0
+    fi
+
+    for i in "${!unlisted[@]}"; do
+      IFS=$'\t' read -r _ _ serial slot name pin touch <<<"${unlisted[i]}"
+      printf '%2d) YubiKey %s slot %s: %s (PIN %s, touch %s)\n' $((i + 1)) "$serial" "$slot" "$name" "$pin" "$touch"
+    done
+    prompt "add which one to recipients.txt and re-encrypt every secret? [1-${#unlisted[@]}, enter cancels]"
+    read -r n || n=
+    if ! [[ $n =~ ^[0-9]+$ ]] || ((n < 1 || n > ${#unlisted[@]})); then exit 1; fi
+
+    IFS=$'\t' read -r _ recipient serial slot name _ <<<"${unlisted[n - 1]}"
+    before=$(<"$recipients")
+    echo "$recipient" >>"$recipients"
+    if ! "${reencrypt[@]}"; then
+      printf '%s\n' "$before" >"$recipients"
+      error "recipients.txt is back as it was"
+    fi
+    success "added YubiKey $serial slot $slot ($name) to $(short_path "$recipients")"
+
+[doc('remove a YubiKey from recipients.txt and re-encrypt every secret')]
+[no-cd]
+[no-exit-message]
+remove: (onpath 'git') (onpath 'age') (onpath 'age-plugin-yubikey')
+    #!/usr/bin/env bash
+    set -euo pipefail
+    {{ logger }}
+    {{ secrets }}
+    repo
+    reencrypt=({{ quote(just_executable()) }} --justfile {{ quote(module_file()) }} _reencrypt)
+
+    slots=$(yubikey_slots "$recipients")
+    mapfile -t listed < <(grep '^age1' "$recipients")
+    [ ${#listed[@]} -gt 1 ] || error "recipients.txt only has one YubiKey, add another one first (\`$cmd add\`)"
+    grep -q '^yes' <<<"$slots" || error "plug in a YubiKey from recipients.txt, re-encrypting needs one to decrypt"
+
+    for i in "${!listed[@]}"; do
+      line=$(awk -F'\t' -v r="${listed[i]}" '$2 == r' <<<"$slots")
+      if [ -n "$line" ]; then
+        IFS=$'\t' read -r _ _ serial slot name pin touch <<<"$line"
+        printf '%2d) YubiKey %s slot %s: %s (PIN %s, touch %s)\n' $((i + 1)) "$serial" "$slot" "$name" "$pin" "$touch"
+      else
+        printf '%2d) %s (not plugged in)\n' $((i + 1)) "${listed[i]:0:24}…"
+      fi
+    done
+    prompt "remove which one from recipients.txt and re-encrypt every secret? [1-${#listed[@]}, enter cancels]"
+    read -r n || n=
+    if ! [[ $n =~ ^[0-9]+$ ]] || ((n < 1 || n > ${#listed[@]})); then exit 1; fi
+
+    before=$(<"$recipients")
+    grep -vxF "${listed[n - 1]}" <<<"$before" >"$recipients"
+    if ! "${reencrypt[@]}"; then
+      printf '%s\n' "$before" >"$recipients"
+      error "recipients.txt is back as it was"
+    fi
+    success "removed ${listed[n - 1]:0:24}… from $(short_path "$recipients")"
+
+# Re-encrypt every .age file in the repository to recipients.txt, from one age straight into
+# the other, `-decrypt` ones included. All of them are re-encrypted and checked before any is
+# replaced, a failure leaves them as they were.
+[no-cd]
+[no-exit-message]
+_reencrypt: (onpath 'git') (onpath 'age') (onpath 'age-plugin-yubikey')
+    #!/usr/bin/env bash
+    set -euo pipefail
+    {{ logger }}
+    {{ secrets }}
+    repo
+    use_yubikeys
+
+    mapfile -t files < <(git -C "$root" ls-files --cached --others --exclude-standard -- '*.age')
+    [ ${#files[@]} -gt 0 ] || { info "no secrets to re-encrypt"; exit 0; }
+    tmps=()
+    trap 'rm -f "${tmps[@]}"' EXIT
+
+    for file in "${files[@]}"; do
+      age=$root/$file
+      tmps+=("$age.tmp")
+      age_decrypt "$age" | age_encrypt >"$age.tmp" ||
+        error "could not re-encrypt $file, nothing was changed"
+      cmp -s <(age_decrypt "$age") <(age_decrypt "$age.tmp") ||
+        error "re-encrypted $file does not decrypt to the same content, nothing was changed"
+      # keep the modification time, encrypt and decrypt compare it with the plaintext's
+      touch -r "$age" "$age.tmp"
+    done
+    for file in "${files[@]}"; do
+      mv "$root/$file.tmp" "$root/$file"
+      success "re-encrypted $file"
+    done
+
+# Without a PIN the post-quantum half of the identity is stored on the YubiKey unencrypted.
+# That costs nothing here, whoever holds a YubiKey with a slot that needs no PIN can decrypt
+# with it anyway, and it keeps decrypting free of prompts.
+[arg('slot', long='slot', help='PIV slot (1-20), the first free one if empty')]
+[arg('serial', long='serial', help='YubiKey to use if more than one is plugged in')]
+[doc('generate a post-quantum age identity on a YubiKey, without PIN or touch')]
+[no-cd]
+[no-exit-message]
+generate name serial='' slot='': (onpath 'age-plugin-yubikey')
+    age-plugin-yubikey --generate --type tagpq --name {{ quote(name) }} --pin-policy never --touch-policy never \
+        {{ if serial == '' { '' } else { '--serial ' + quote(serial) } }} \
+        {{ if slot == '' { '' } else { '--slot ' + quote(slot) } }}
+
+# gpg keys on YubiKeys
+mod gpg 'gpg.just'

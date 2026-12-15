@@ -1,76 +1,28 @@
-#!/bin/sh
-# chezmoi's age.command, decrypts with whichever YubiKey from the recipients.txt
-# is plugged in, everything else is passed to age unchanged.
+#!/usr/bin/env bash
+# chezmoi's age.command, decrypts with whichever YubiKey from recipients.txt is plugged in,
+# everything else is passed to age unchanged.
 #
-# `age-yubikey --list` prints the age slots on the plugged in YubiKeys.
-# `age-yubikey --check` prints "ok" when a YubiKey from recipients.txt is plugged in.
-set -eu
+# `age-yubikey --check` prints "ok" when a YubiKey from recipients.txt is plugged in,
+# .chezmoiignore.tmpl skips the secrets that aren't deployed yet otherwise.
+set -euo pipefail
 
-list() {
-  recipients=$(grep '^age1' "$(dirname "$0")/recipients.txt" 2>/dev/null) || recipients=
-  serial='' slot='' name='' pin='' touch='' legacy=''
-  age-plugin-yubikey --list 2>/dev/null | while IFS= read -r line; do
-    case $line in
-    '#'*'Serial: '*) serial=${line#*Serial: } serial=${serial%%,*} slot=${line##*Slot: } legacy='' ;;
-    '#'*'Name: '*) name=${line#*Name: } ;;
-    '#'*'PIN policy: '*) pin=${line#*PIN policy: } pin=${pin%% *} ;;
-    '#'*'Touch policy: '*) touch=${line#*Touch policy: } touch=${touch%% *} ;;
-    '#'*'Legacy recipient: '*) legacy=${line#*Legacy recipient: } ;;
-    age1*)
-      # Since 0.6 age-plugin-yubikey lists an age1tag1 recipient and only mentions the
-      # age1yubikey1 one in a comment. A slot is listed under either form, the one in
-      # recipients.txt is printed so callers can look it up there, a new slot gets the
-      # age1yubikey1 form to match the others.
-      recipient=${legacy:-$line} listed=no
-      for r in "$line" "$legacy"; do
-        if [ -n "$r" ] && printf '%s\n' "$recipients" | grep -qxF -- "$r"; then
-          recipient=$r listed=yes
-        fi
-      done
-      printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$listed" "$recipient" "$serial" "$slot" "$name" "$pin" "$touch"
-      ;;
-    esac
-  done
-}
+# from the source, chezmoi needs this before its first apply deploys ~/.config/just
+. "$(dirname "$0")/dotfiles/dot_config/just/key/age.sh"
 
-case "${1:-}" in
---list)
-  list
+if [ "${1:-}" = --check ]; then
+  if grep -q '^yes' < <(yubikey_slots "$(dirname "$0")/recipients.txt"); then echo ok; fi
   exit 0
-  ;;
---check)
-  if list | grep -q '^yes'; then echo ok; fi
-  exit 0
-  ;;
-esac
+fi
 
 case " $* " in
 *" --decrypt "*)
-  # a stub for every age slot on the connected YubiKeys, age uses the one that
-  # matches the file, stubs only point at a slot and are not secret. The plugin
-  # tries them in order and stops at a slot that needs a PIN or touch, so slots
-  # that need neither go first and the others only get used when nothing else
-  # matches the file.
-  identities=$(age-plugin-yubikey --identity 2>/dev/null | awk '
-    /^#/ {
-      block = block $0 "\n"
-      if ($0 ~ /(PIN|Touch) policy: / && $0 !~ /policy: Never/) asks = 1
-      next
-    }
-    /^AGE-PLUGIN-YUBIKEY-/ {
-      if (asks) later = later block $0 "\n"; else first = first block $0 "\n"
-      block = ""; asks = 0
-    }
-    END { printf "%s%s", first, later }
-  ') || identities=
+  identities=$(yubikey_identities)
   if [ -z "$identities" ]; then
     echo "age-yubikey: no YubiKey with an age identity is plugged in" >&2
     exit 1
   fi
   # stdin is the ciphertext from chezmoi, so the identities go in on fd 3
-  exec age "$@" --identity /dev/fd/3 3<<IDENTITIES
-$identities
-IDENTITIES
+  exec age "$@" --identity /dev/fd/3 3<<<"$identities"
   ;;
 esac
 
