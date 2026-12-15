@@ -136,7 +136,6 @@ services = [
   # "netbird", # when netbird-client is enabled
 ]
 
-# todo: probably needs an `mdns` entry in /etc/nsswitch.conf in system/ files
 [packages.printing]
 packages = ["cups", "cups-filters", "avahi", "nss-mdns"]
 services = ["cupsd", "avahi-daemon"]

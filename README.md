@@ -1,80 +1,142 @@
 # Dotfiles
 
-My dotfiles. Managed with [chezmoi](https://www.chezmoi.io/).
+My dotfiles and system config for Void Linux machines. [chezmoi](https://www.chezmoi.io/) deploys the files, [just](https://just.systems/) recipes handle everything around them: packages, system files, secrets.
 
-I have previously used bare git repo with a work tree and my own bootstrap scripts. See the last commit before the switch: 65f7c44de8b03638395dd65d07c43a533098c76c.
+| Path | What |
+| --- | --- |
+| `dotfiles/` | chezmoi source with dotfiles for `$HOME` |
+| `system/` | a separate chezmoi source applied to `/` as root, see [system/README.md](system/README.md) |
+| `dotfiles/.chezmoidata/packages.toml` | profiles, packages and runit services |
+| `dotfiles/dot_justfile`, `dotfiles/dot_config/just/` | `~/.justfile` and its modules |
 
-## Install
 
-To get a new machine setup, there are a few choices.
+<details><summary>
 
-Get [chezmoi](https://www.chezmoi.io/) via a package manager and init the repo:
+#### Previously
+</summary>
+
+- I used bare git repo with a work tree and my own bootstrap scripts prior to switching to chezmoi. For the last version before the switch see commit 65f7c44de8b03638395dd65d07c43a533098c76c.
+
+</details>
+
+## New machine
+
+On a machine installed from [my image](#void-linux-image) all of this is done, skip to `just profile on`. On a plain Void install:
+
 ```bash
+sudo xbps-install -S chezmoi just git jq
 chezmoi init --apply https://code.hosaka.cc/hosaka/.dotfiles.git
+git -C ~/.local/share/chezmoi remote set-url --push origin ssh://git@git.hosaka.cc/hosaka/.dotfiles
+
+just dot system apply                # /etc first, packages come from the repos in etc/xbps.d
+just profile on desktop personal dev # enable the necessary profile, common is always on
 ```
 
-Use a remote script from chezmoi:
-```bash
-sh -c "$(curl -fsLS get.chezmoi.io)" -- init --apply https://code.hosaka.cc/hosaka/.dotfiles.git
-```
+The first `chezmoi apply` starts with no profiles, so only the common dotfiles land. `just profile on` installs the packages, applies the system files, links the services and runs `chezmoi apply` again with the new profiles.
 
-## Use
+### Secrets
 
-Pull the latest changes from this repo and apply them:
-```bash
-dot update
-```
-
-Use `dot` alias to interact with the dotfiles repo, it is a direct alias to `chezmoi`.
-
-### Mise
-
-A tool for managing development environments and tooling, see [mise.jdx.dev](https://mise.jdx.dev/).
-
-Mise will be automatically bootstrapped when running `chezmoi apply` based on the machine configuration.
-To view a list of configured tools and install them use (also see [mise/config.toml](dotfiles/dot_config/mise/config.toml.tmpl)):
+A few files are age encrypted to the YubiKeys in `recipients.txt`. Decrypting needs the `personal` profile and one of those YubiKeys plugged in. Until then chezmoi will skip the encrypted files that aren't deployed yet, so nothing fails.
 
 ```bash
-mise list
-mise install tool # or tool@version
+just dot key status   # recipients, plugged in keys, state of each encrypted file
+just dot apply        # deploys the skipped files once a key is readable
 ```
 
-It is worth to add a *GitHub Personal Access* Token to the environment so Mise will not be throttled when installing multiple tools at the same time, this can be done by placing a `.mise.toml` or `.mise.local.toml` in $HOME:
+## Just
+
+`~/.justfile` holds the personal recipes, `just <recipe>` runs them from anywhere in `$HOME`. Inside a project with its own justfile use the `j` alias instead.
+
+```bash
+just                 # list recipes
+just list            # list recipes with the modules' recipes
+just usage dot       # arguments of a recipe
+just profile         # a module on its own lists its recipes
+```
+
+## Managing the dotfiles
+
+`just dot <args>` runs a recipe of the `dot` module, anything else goes straight to chezmoi. So the whole chezmoi CLI is there, plus a few extras:
+
+```bash
+just dot update               # pull and apply
+just dot diff
+just dot add ~/.config/foo
+just dot cd                   # shell in the source directory
+just dot gg                   # lazygit on the repo
+
+just dot system diff          # system/ against /, as root
+just dot system apply
+
+just dot encrypt              # changed secrets back into the source
+just dot decrypt              # source secrets out to $HOME
+just dot key add|remove       # add or drop a YubiKey in recipients.txt, re-encrypts everything
+```
+
+Edit secrets where they're deployed and `just dot encrypt` them, not with `chezmoi edit`. Without arguments, encrypt and decrypt only touch the files that differ and skip one whose other side is newer.
+
+The plain `dot` shell alias for chezmoi still exists, `just dot` is the one to use.
+
+## Profiles
+
+> [!NOTE]
+> Profiles are Void only feature, it manages xbps packages. Although nothing is preventing this from being adopted to other package managers.
+
+A profile is a group of packages with runit services and dotfiles that apply to them, listed in [packages.toml](dotfiles/.chezmoidata/packages.toml). `common` profile is always on. Available profiles are:
+
+| Profile | Purpose |
+| --- | --- |
+| `desktop` | niri and noctalia, plus everything else for a working desktop |
+| `nvidia` | proprietary NVIDIA driver |
+| `personal` | keys management and age tooling, atuin, aerc, firefox |
+| `printing` | CUPS with Avahi for using network printers |
+| `dev` | development CLIs, language servers, lazygit, mise |
+| `dev:android` | adb, fastboot, udev rules and the emulator dependencies |
+| `dev:docker` | docker with buildx and compose |
+| `dev:python` | uv, ruff and ty |
+| `dev:zig` | zig and zls |
+
+Each profile is an empty `vast-profile-<name>` xbps package that depends on the profile packages, so turning one off lets xbps remove what is no longer needed.
+
+```bash
+just profile status
+just profile on dev:python    # turns on dev as well
+just profile off dev          # turns off dev:python as well
+just profile sync             # after packages.toml changed
+```
+
+`chezmoi apply` warns when packages.toml no longer matches what's installed. To keep a package that was installed by hand, add it to a profile and sync, it then belongs to that profile.
+
+With both `personal` and `dev` on, `~/.config/nvim` is cloned from its [own repo](https://code.hosaka.cc/hosaka/nvim) as a chezmoi external, `just dot update` pulls it.
+
+## Atuin
+
+Shell history in a searchable database, synced through `atuin.hosaka.cc`. Installed and configured by the `personal` profile, see [docs.atuin.sh](https://docs.atuin.sh/). Log in on a new machine (with the password prompt):
+
+```bash
+atuin login -u <USERNAME> -k <KEY>
+atuin sync
+```
+
+`atuin key` on an existing machine prints the key.
+
+## Mise
+
+Comes with the `dev` profile, for per-project toolchains. Put a GitHub token in `~/.mise.toml` so installs aren't rate limited:
+
 ```toml
 [env]
 GITHUB_TOKEN = "github_pat_"
 ```
 
-Some of the tools which can be installed with Mise are described below.
+## Void Linux image
 
-#### Atuin
-
-Replaces shell history with a searchable database, see [docs.atuin.sh](https://docs.atuin.sh/). Install with `mise install atuin`.
-Shell history can be synced between different machines via a self hosted server (see `.config/atuin/config.toml`).
-
-To setup a new machine (omit the password flag to enter it via a prompt):
-
-```bash
-atuin login -u <USERNAME> -p <PASSWORD> -k <KEY>
-```
-
-The encryption key can be obtained with `atuin key` on an existing machine.
-
-#### Bob
-
-A version manager for Neovim. Install with `mise install bob`, To use/install a version:
-
-```bash
-bob use nightly
-```
-
-To update an existing version:
-
-```bash
-bob update nightly
-```
+[vast-mklive](https://code.hosaka.cc/hosaka/vast-mklive) builds my personal Void Linux image from this repo. It installs the packages of a few profiles and bakes in the system files and dotfiles, so an installed machine is ready to go. Changes in the dotfiles eventually end up in pre-built images.
 
 ## Mirrors
+
 This repository is hosted on [Forgejo](https://code.hosaka.cc/hosaka/.dotfiles) which mirrors to the following git forges:
-- https://codeberg.org/hosaka/.dotfiles
-- https://github.com/hosaka/.dotfiles
+- [<img src="https://raw.githubusercontent.com/humanetech-community/awesome-humane-tech/main/logo/codeberg.svg?sanitize=true" width="16"/>](https://codeberg.org/hosaka/.dotfiles) - https://codeberg.org/hosaka/.dotfiles
+- [<img src="https://raw.githubusercontent.com/humanetech-community/awesome-humane-tech/main/logo/github.svg?sanitize=true" width="16"/>](https://github.com/hosaka/.dotfiles) - https://github.com/hosaka/.dotfiles
+
+
