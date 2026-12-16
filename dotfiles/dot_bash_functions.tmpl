@@ -56,3 +56,13 @@ if has yazi; then
     rm -f -- "$tmp"
   }
 fi
+
+# lazygit verifies and shows commit signatures in its commit preview (`git show`)
+#
+# the git config is passed to lazygit only, exporting it would make every git
+# command verify signatures, same as ~/.config/fish/conf.d/lazygit.fish
+if has lazygit; then
+  function lazygit() {
+    GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=log.showSignature GIT_CONFIG_VALUE_0=true command lazygit "$@"
+  }
+fi

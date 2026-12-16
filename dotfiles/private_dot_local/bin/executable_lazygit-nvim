@@ -11,6 +11,9 @@ file=$1
 line=$2
 
 if [ -z "$NVIM" ]; then
+  # drop the git config ~/.config/fish/conf.d/lazygit.fish passes to lazygit,
+  # git commands in nvim (like diffview parsing `git log`) shouldn't see it
+  unset GIT_CONFIG_COUNT GIT_CONFIG_KEY_0 GIT_CONFIG_VALUE_0
   exec nvim ${line:+"+$line"} -- "$file"
 fi
 

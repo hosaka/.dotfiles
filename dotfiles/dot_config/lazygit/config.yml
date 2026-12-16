@@ -18,6 +18,11 @@ git:
       command: difft --color=always --context={{diffContext}}
     - command: delta --dark --paging=never --line-numbers --hyperlinks --hyperlinks-file-link-format="lazygit-edit://{path}:{line}"
 
+  # ~/.config/fish/conf.d/lazygit.fish turns on log.showSignature for the commit preview
+  branchLogCmd: git log --no-show-signature --graph --color=always --abbrev-commit --decorate --date=relative --pretty=medium {{branchName}} --
+  allBranchesLogCmds:
+    - git log --no-show-signature --graph --all --color=always --abbrev-commit --decorate --date=relative --pretty=medium
+
 gui:
   theme:
     activeBorderColor:
