@@ -1,7 +1,7 @@
 #!/bin/bash
 # shellcheck disable=SC2016 # jq variables in single quotes
 #
-# Sourced; the profiles of .chezmoidata/packages.toml for the profile recipes (`{{ profiles }}`), the chezmoi script
+# The profiles of .chezmoidata/packages.toml for the profile recipes (`{{ profiles }}`), the chezmoi script
 # that says when to sync and vast-mklive's build.sh. `dev:python` is the [packages.dev.python] table, `common` is always
 # on, the others are on when they are in the `profiles` list of the chezmoi config.
 #

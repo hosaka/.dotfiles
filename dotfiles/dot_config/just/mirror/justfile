@@ -1,42 +1,93 @@
 import '../common.just'
 
+mirror_url := 'https://mirror.hosaka.cc/voidlinux'
+upstream_url := 'https://repo-fastly.voidlinux.org'
+
+# Void repository functions, `{{ repos }}` defines them in a recipe.
+repos := '. ' + quote(source_directory() / 'repos.sh')
+
+alias s := status
 alias d := drift
-alias s := sync
 
 [doc('list recipes (default)')]
 [no-cd]
 @help:
     just --justfile {{ justfile() }} --list mirror --no-aliases
 
-# Mirrors rsync with timestamps, so the Last-Modified times of the repodata on
-# both sides differ by how far the mirror lags, give or take a few seconds.
-[arg('mirror', help='Mirror base URL')]
-[arg('arch', long='arch', short='a', help="Repo architecture, this host's when empty")]
-[arg('repo', long='repo', short='r', help='Repo path, current or current/musl for musl arches when empty')]
-[arg('upstream', long='upstream', short='u', help='Reference base URL')]
-[doc('show how far the void mirror lags behind the official repo, fails when behind (alias `d`)')]
+[doc('void mirror repositories, package counts and when the index was last updated (alias `s`)')]
 [no-cd]
 [no-exit-message]
-drift mirror='https://mirror.hosaka.cc/voidlinux' arch='' repo='' upstream='https://repo-fastly.voidlinux.org': (onpath 'curl')
+status: (onpath 'curl') (onpath 'xbps-query')
     #!/usr/bin/env bash
     set -euo pipefail
     {{ logger }}
+    {{ repos }}
 
-    # the Last-Modified time of a URL as epoch seconds
-    mtime() {
-      local modified
-      modified=$(curl -fsSI --max-time 20 -- "$1" | grep -i '^last-modified:' | cut -d' ' -f2- | tr -d '\r') || return 1
-      date -ud "$modified" +%s
+    mirror={{ quote(mirror_url) }}
+    curl -sSI --max-time 20 -o /dev/null -- "$mirror/" || { fail "$mirror is unreachable" || exit 2; }
+
+    tmp=$(mktemp -d)
+    trap 'rm -rf "$tmp"' EXIT
+
+    # the row of a repository, nothing when the mirror does not carry it. -M reads
+    # the index into memory without syncing it, -L counts its packages.
+    row() {
+      local repo=$1 arch=$2 rc=0 index_time count=-1
+      index_time=$(mtime "$mirror/$repo/$arch-repodata") || rc=$?
+      [ $rc -ne 2 ] || return 0
+      if [ $rc -eq 0 ]; then
+        count=$(XBPS_ARCH=$arch xbps-query -M -i --repository="$mirror/$repo" -L 2>/dev/null | awk '{ print $1; exit }')
+      fi
+      if [ $rc -ne 0 ] || ! [ "$count" -ge 0 ] 2>/dev/null; then
+        printf '%s\t%s\t-\tunreadable\n' "$repo" "$arch"
+        return 1
+      fi
+      printf '%s\t%s\t%s\t%s\n' "$repo" "$arch" "$count" "$(utc "$index_time")"
     }
 
-    # seconds as 1d 2h 3m
-    duration() {
-      local s=$1 out=()
-      if [ "$s" -ge 86400 ]; then out+=("$((s / 86400))d"); fi
-      if [ $((s % 86400)) -ge 3600 ]; then out+=("$((s % 86400 / 3600))h"); fi
-      if [ $((s % 3600)) -ge 60 ]; then out+=("$((s % 3600 / 60))m"); fi
-      if [ ${#out[@]} -eq 0 ]; then out=("${s}s"); fi
-      echo "${out[*]}"
+    # four repositories at a time, mirrors answer bursts with 429. The files keep
+    # the order of void_repos.
+    for i in "${!void_repos[@]}"; do
+      while [ "$(jobs -rp | wc -l)" -ge 4 ]; do wait -n || :; done
+      pair=${void_repos[i]}
+      { row "${pair%:*}" "${pair#*:}" || : >"$tmp/$i.failed"; } >"$tmp/$i" &
+    done
+    wait
+
+    rows=()
+    for i in "${!void_repos[@]}"; do
+      [ ! -s "$tmp/$i" ] || rows+=("$(<"$tmp/$i")")
+    done
+    [ ${#rows[@]} -gt 0 ] || { fail "$mirror carries none of the official repositories" || exit 2; }
+
+    { printf 'repo\tarch\tpackages\tmirror index (UTC)\n'
+      printf '%s\n' "${rows[@]}"
+    } | column -t -s $'\t' -R 3
+    errors=$(find "$tmp" -name '*.failed' | wc -l)
+    [ "$errors" -eq 0 ] || { fail "could not read $errors of ${#rows[@]} repositories" || exit 2; }
+
+[arg('mirror', help='Mirror base URL')]
+[arg('arch', long='arch', short='a', help="Repo architecture, infer from host when empty")]
+[arg('repo', long='repo', short='r', help="Repo path, the arch's main repository when empty")]
+[arg('upstream', long='upstream', short='u', help='Reference base URL')]
+[doc('show how far a void mirror lags behind the official repo, fails when behind (alias `d`)')]
+[no-cd]
+[no-exit-message]
+drift mirror=mirror_url arch='' repo='' upstream=upstream_url: (onpath 'curl')
+    #!/usr/bin/env bash
+    set -euo pipefail
+    {{ logger }}
+    {{ repos }}
+
+    # the Last-Modified time of a repodata, exits when it can't be read
+    index_time() {
+      local rc=0
+      mtime "$1" || rc=$?
+      case $rc in
+      0) ;;
+      2) fail "$1 does not exist" || exit 2 ;;
+      *) fail "could not read Last-Modified of $1" || exit 2 ;;
+      esac
     }
 
     mirror={{ quote(mirror) }} upstream={{ quote(upstream) }}
@@ -44,37 +95,25 @@ drift mirror='https://mirror.hosaka.cc/voidlinux' arch='' repo='' upstream='http
     arch={{ quote(arch) }}
     [ -n "$arch" ] || arch=$(xbps-uhelper arch 2>/dev/null || echo x86_64)
     repo={{ quote(repo) }}
-    if [ -z "$repo" ]; then
-      case $arch in
-      *-musl) repo=current/musl ;;
-      *) repo=current ;;
-      esac
-    fi
+    [ -n "$repo" ] || repo=$(repo_of "$arch")
     repo=${repo#/} repo=${repo%/}
     file=$repo/$arch-repodata
 
-    if ! mirror_time=$(mtime "$mirror/$file"); then
-      fail "could not read Last-Modified of $mirror/$file" || exit 2
-    fi
-    if ! upstream_time=$(mtime "$upstream/$file"); then
-      fail "could not read Last-Modified of $upstream/$file" || exit 2
-    fi
+    mirror_time=$(index_time "$mirror/$file")
+    upstream_time=$(index_time "$upstream/$file")
+    printf '%-9s %s UTC  %s\n' mirror "$(utc "$mirror_time")" "$mirror/$file"
+    printf '%-9s %s UTC  %s\n' upstream "$(utc "$upstream_time")" "$upstream/$file"
 
-    printf '%-9s %s  %s\n' mirror "$(date -ud "@$mirror_time" '+%F %T UTC')" "$mirror/$file"
-    printf '%-9s %s  %s\n' upstream "$(date -ud "@$upstream_time" '+%F %T UTC')" "$upstream/$file"
-
-    tolerance=60
-    drift=$((upstream_time - mirror_time))
-    if [ "$drift" -gt "$tolerance" ]; then
-      warning "mirror is $(duration "$drift") behind"
+    if ! state=$(lag "$upstream_time" "$mirror_time"); then
+      warning "mirror is $state"
       exit 1
-    elif [ "$drift" -lt "-$tolerance" ]; then
-      info "mirror is $(duration $((-drift))) ahead, upstream may be serving a cached index"
-    else
-      success "mirror is in sync"
     fi
+    case $state in
+    *ahead) info "mirror is $state, upstream may be serving a cached index" ;;
+    *) success "mirror is $state" ;;
+    esac
 
-[doc('sync the void mirror with the official repo (alias `s`)')]
+[doc('sync the void mirror with the official repo')]
 [no-cd]
 [no-exit-message]
 sync:
