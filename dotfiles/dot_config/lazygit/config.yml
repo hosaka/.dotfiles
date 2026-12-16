@@ -3,6 +3,9 @@
 update:
   method: never
 
+# go straight back to lazygit after a subprocess exits
+promptToReturnFromSubprocess: false
+
 os:
   editPreset: "nvim-remote"
   # open files as a buffer in the neovim, in instead of a new tab, see ~/.local/bin/lazygit-nvim
