@@ -1,0 +1,85 @@
+import '../common.just'
+
+alias d := drift
+alias s := sync
+
+[doc('list recipes (default)')]
+[no-cd]
+@help:
+    just --justfile {{ justfile() }} --list mirror --no-aliases
+
+# Mirrors rsync with timestamps, so the Last-Modified times of the repodata on
+# both sides differ by how far the mirror lags, give or take a few seconds.
+[arg('mirror', help='Mirror base URL')]
+[arg('arch', long='arch', short='a', help="Repo architecture, this host's when empty")]
+[arg('repo', long='repo', short='r', help='Repo path, current or current/musl for musl arches when empty')]
+[arg('upstream', long='upstream', short='u', help='Reference base URL')]
+[doc('show how far the void mirror lags behind the official repo, fails when behind (alias `d`)')]
+[no-cd]
+[no-exit-message]
+drift mirror='https://mirror.hosaka.cc/voidlinux' arch='' repo='' upstream='https://repo-fastly.voidlinux.org': (onpath 'curl')
+    #!/usr/bin/env bash
+    set -euo pipefail
+    {{ logger }}
+
+    # the Last-Modified time of a URL as epoch seconds
+    mtime() {
+      local modified
+      modified=$(curl -fsSI --max-time 20 -- "$1" | grep -i '^last-modified:' | cut -d' ' -f2- | tr -d '\r') || return 1
+      date -ud "$modified" +%s
+    }
+
+    # seconds as 1d 2h 3m
+    duration() {
+      local s=$1 out=()
+      if [ "$s" -ge 86400 ]; then out+=("$((s / 86400))d"); fi
+      if [ $((s % 86400)) -ge 3600 ]; then out+=("$((s % 86400 / 3600))h"); fi
+      if [ $((s % 3600)) -ge 60 ]; then out+=("$((s % 3600 / 60))m"); fi
+      if [ ${#out[@]} -eq 0 ]; then out=("${s}s"); fi
+      echo "${out[*]}"
+    }
+
+    mirror={{ quote(mirror) }} upstream={{ quote(upstream) }}
+    mirror=${mirror%/} upstream=${upstream%/}
+    arch={{ quote(arch) }}
+    [ -n "$arch" ] || arch=$(xbps-uhelper arch 2>/dev/null || echo x86_64)
+    repo={{ quote(repo) }}
+    if [ -z "$repo" ]; then
+      case $arch in
+      *-musl) repo=current/musl ;;
+      *) repo=current ;;
+      esac
+    fi
+    repo=${repo#/} repo=${repo%/}
+    file=$repo/$arch-repodata
+
+    if ! mirror_time=$(mtime "$mirror/$file"); then
+      fail "could not read Last-Modified of $mirror/$file" || exit 2
+    fi
+    if ! upstream_time=$(mtime "$upstream/$file"); then
+      fail "could not read Last-Modified of $upstream/$file" || exit 2
+    fi
+
+    printf '%-9s %s  %s\n' mirror "$(date -ud "@$mirror_time" '+%F %T UTC')" "$mirror/$file"
+    printf '%-9s %s  %s\n' upstream "$(date -ud "@$upstream_time" '+%F %T UTC')" "$upstream/$file"
+
+    tolerance=60
+    drift=$((upstream_time - mirror_time))
+    if [ "$drift" -gt "$tolerance" ]; then
+      warning "mirror is $(duration "$drift") behind"
+      exit 1
+    elif [ "$drift" -lt "-$tolerance" ]; then
+      info "mirror is $(duration $((-drift))) ahead, upstream may be serving a cached index"
+    else
+      success "mirror is in sync"
+    fi
+
+[doc('sync the void mirror with the official repo (alias `s`)')]
+[no-cd]
+[no-exit-message]
+sync:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    {{ logger }}
+
+    error "TODO: not implemented yet"

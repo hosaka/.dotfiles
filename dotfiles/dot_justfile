@@ -81,3 +81,12 @@ mod profile '~/.config/just/profile'
 [private]
 @p *args:
     just --justfile {{ justfile() }} profile "$@"
+
+# void mirror (alias `m`)
+mod mirror '~/.config/just/mirror'
+[no-cd]
+[no-exit-message]
+[positional-arguments]
+[private]
+@m *args:
+    just --justfile {{ justfile() }} mirror "$@"
