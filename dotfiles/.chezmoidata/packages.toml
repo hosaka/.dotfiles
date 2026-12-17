@@ -22,20 +22,20 @@ packages = [
   "fish-shell",
   "git",
   "htop",
-  "iwd",                # WiFi backend for NetworkManager
+  "iwd",  # WiFi backend for NetworkManager
   "jq",
   "just",
-  "liberated-packages", # similar to removed-packages but for my own repo
+  "liberated-packages",  # similar to removed-packages but for my own repo
   "neovim",
-  "opendoas",           # sudo is ignored in /etc/xbps.d/ignore.conf
+  "opendoas",  # sudo is ignored in /etc/xbps.d/ignore.conf
   "openssh-sk-helper",  # FIDO2 ssh keys
   "ouch",
   "procs",
-  "psmisc",             # killall, pstree
+  "psmisc",  # killall, pstree
   "ripgrep",
   "snooze",
   "socklog-void",
-  "starship",           # only used on hosts that do not used fish-shell
+  "starship",  # only used on hosts that do not used fish-shell
   "tlrc",
   "tree",
   "vsv",
@@ -48,7 +48,7 @@ packages = [
 services = [
   "NetworkManager",
   "chronyd",
-  "dbus",           # NetworkManager service waits for it
+  "dbus",  # NetworkManager service waits for it
   "iwd",
   "nanoklogd",
   "snooze-daily",
@@ -65,7 +65,7 @@ packages = [
   "bluez",
   "candy-icons",
   "elogind",
-  "evtest",                             # noctalia plugins that read keyboard input
+  "evtest",  # noctalia plugins that read keyboard input
   "flatpak",
   "fuzzel",
   "ghostty",
@@ -75,7 +75,7 @@ packages = [
   "ibus",
   "ibus-gtk4",
   "imv",
-  "libspa-bluetooth",                   # bluetooth audio devices
+  "libspa-bluetooth",  # bluetooth audio devices
   "maple-fonts-nerdfonts-cn",
   "mesa-dri",
   "miru",
@@ -87,29 +87,29 @@ packages = [
   "noto-fonts-cjk",
   "noto-fonts-emoji",
   "nwg-look",
-  "pinentry-gnome",                     # pinentry-gnome3, our custom ssh-askpass
+  "pinentry-gnome",  # pinentry-gnome3, our custom ssh-askpass
   "pipewire",
-  "qt6-wayland",                        # without it Qt6 apps run under XWayland
+  "qt6-wayland",  # without it Qt6 apps run under XWayland
   "qt6ct",
   "ripdrag",
   "seahorse",
-  "turnstile",                          # only used for user runit services
-  "udiskie",                            # noctalia USB plugin, mount and queries
-  "udisks2",                            # noctalie USB plugin, dbus event streaming
+  "turnstile",  # only used for user runit services
+  "udiskie",  # noctalia USB plugin, mount and queries
+  "udisks2",  # noctalie USB plugin, dbus event streaming
   "wdisplays",
-  "wl-clipboard",                       # wl-copy and wl-paste for the clipboard
+  "wl-clipboard",  # wl-copy and wl-paste for the clipboard
   "xdg-desktop-portal-gnome",
   "xdg-desktop-portal-gtk",
-  "xdg-desktop-portal-termfilechooser", # use `zenity --file-selection` for testing
+  "xdg-desktop-portal-termfilechooser",  # use `zenity --file-selection` for testing
   "xdg-user-dirs-gtk",
-  "xdg-utils",                          # xdg-open, xdg-settings and friends
-  "xwayland-satellite",                 # xwayland for niri
+  "xdg-utils",  # xdg-open, xdg-settings and friends
+  "xwayland-satellite",  # xwayland for niri
 ]
 services = ["bluetoothd", "greetd", "turnstiled"]
 
 [packages.nvidia]
 packages = [
-  "nvidia", # nonfree, nvidia_drm modeset is on by default (version 595)
+  "nvidia",  # nonfree, nvidia_drm modeset is on by default (version 595)
 ]
 
 [packages.personal]
@@ -126,13 +126,13 @@ packages = [
   "neovide",
   "openpgp-card-tool-git",
   "openpgp-card-tools",
-  "socat",                 # SSH ProxyCommand helper for FRP servers
+  "socat",  # SSH ProxyCommand helper for FRP servers
   "sonora",
   # "helix",
   # "zk",
 ]
 services = [
-  "pcscd", # smartcard access for oct and ykman
+  "pcscd",  # smartcard access for oct and ykman
   # "netbird", # when netbird-client is enabled
 ]
 
@@ -144,7 +144,7 @@ services = ["cupsd", "avahi-daemon"]
 packages = [
   "StyLua",
   "bash-language-server",
-  "bind-utils",           # dig, host, nslookup
+  "bind-utils",  # dig, host, nslookup
   "delta",
   "difftastic",
   "forgejo-cli",
@@ -160,19 +160,19 @@ packages = [
   "rsync",
   "shellcheck",
   "shfmt",
-  "taplo",
+  "tombi",
   "watchexec",
   "xh",
   "yaml-language-server",
   "yq",
-  # "tree-sitter",           # when it's 0.26
+  # "tree-sitter",  # when it's 0.26
 ]
 
 [packages.dev.android]
 packages = [
   "android-tools",
   "android-udev-rules",
-  "libbsd",             # required by the android emulator
+  "libbsd",  # required by the android emulator
 ]
 
 # todo: the user needs to be in the docker group
