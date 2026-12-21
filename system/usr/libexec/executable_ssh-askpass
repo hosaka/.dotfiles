@@ -1,7 +1,6 @@
 #!/bin/sh
-# SSH_ASKPASS using pinentry-gnome3, or pinentry-curses in a zellij pane shown
-# over SSH. ssh passes the prompt as $1 and reads the answer from stdout,
-# SSH_ASKPASS_PROMPT says what kind of answer it wants.
+# SSH_ASKPASS using pinentry-gnome3. ssh passes the prompt as $1 and reads the
+# answer from stdout, SSH_ASKPASS_PROMPT says what kind of answer it wants.
 
 # Assuan arguments need %, CR and LF escaped
 escape() {
@@ -10,31 +9,12 @@ escape() {
     sed 's/%0A$//'
 }
 
-# A zellij session started on the desktop hands the desktop's display to its
-# panes, also while a client attached over SSH shows them, so a dialog would
-# open where nobody sees it. The pane itself reaches every attached client.
-zellij_client_over_ssh() {
-  [ -n "${ZELLIJ:-}" ] || return 1
-  for pid in $(pgrep -u "$(id -u)" -x zellij); do
-    tr '\0' '\n' 2>/dev/null <"/proc/$pid/environ" | grep -q '^SSH_CONNECTION=' && return 0
-  done
-  return 1
-}
-
-run_pinentry() {
-  if zellij_client_over_ssh; then
-    pinentry-curses --ttyname /dev/tty
-  else
-    pinentry-gnome3
-  fi
-}
-
 # ask PROMPT COMMAND: replies end up in $out, fails if pinentry didn't finish
 # or the command failed, cancelling included. gcr's dialog shows SETPROMPT as
 # its bold heading, the label next to the field is always "Password:".
 ask() {
   out=$(printf 'SETPROMPT SSH\nSETDESC %s\n%s\nBYE\n' "$(escape "${1%: }")" "$2" |
-    run_pinentry) || return 1
+    pinentry-gnome3) || return 1
   printf '%s\n' "$out" | grep -q '^OK closing connection' || return 1
   ! printf '%s\n' "$out" | grep -q '^ERR'
 }
