@@ -16,6 +16,10 @@ Host frp.hosaka.cc
   User debian
   Port 5638
 
+Host aur.archlinux.org
+  IdentityFile ~/.ssh/id_ed25519_aur
+  User aur
+
 Host *
   # ssh(1): 'yes', 'no', 'ask', or 'confirm', and defaults to 'no'.
   # When enabled, a private key that is used during authentication will
